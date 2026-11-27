@@ -68,7 +68,14 @@ import com.kargroup.planner.ui.components.IconTile
 import com.kargroup.planner.ui.theme.parseHexColor
 
 @Composable
-fun OrganizeHeader(title: String, subtitle: String, buttonLabel: String, onAdd: () -> Unit) {
+fun OrganizeHeader(
+    title: String,
+    subtitle: String,
+    buttonLabel: String,
+    onAdd: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
+) {
     DepthCard(
         modifier = Modifier.fillMaxWidth(),
         background = KarBrush.SkyHeader,
@@ -84,6 +91,15 @@ fun OrganizeHeader(title: String, subtitle: String, buttonLabel: String, onAdd: 
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
             }
             Spacer(Modifier.width(10.dp))
+            if (secondaryLabel != null && onSecondary != null) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onSecondary,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    modifier = Modifier.height(42.dp),
+                ) { Text(secondaryLabel) }
+                Spacer(Modifier.width(8.dp))
+            }
             GoldButton(buttonLabel, onAdd, icon = Icons.Outlined.Add, height = 42.dp)
         }
     }

@@ -371,6 +371,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         toast(if (n > 0) "Meeting saved · $n action item(s) synced to planner" else "Meeting saved")
     }
 
+    /**
+     * Reads a Discussion Points Word document and creates or updates the matching MoM, then syncs its
+     * action items to the planner. [onSaved] receives the saved MoM so the screen can open it.
+     */
+    fun importMomDocument(uri: Uri, onSaved: (MeetingMinuteEntity) -> Unit) = viewModelScope.launch {
+        val resolver = getApplication<Application>().contentResolver
+        val parsed = runCatching {
+            withContext(Dispatchers.IO) {
+                (resolver.openInputStream(uri) ?: error("The file could not be opened")).use { com.kargroup.planner.data.MomDocImport.parse(it) }
+            }
+        }.getOrElse { toast("Couldn't read that document: ${it.message ?: "not a valid Word file"}"); return@launch }
+        val existing = meetings.value
+        val meeting = com.kargroup.planner.data.MomDocImport.toMeeting(parsed, existing, Ist.today())
+        val updated = existing.any { it.id == meeting.id }
+        repo.saveMeeting(meeting)
+        toast((if (updated) "MoM updated" else "MoM created") + " · ${meeting.actionItems.size} action item(s) synced to planner")
+        onSaved(meeting)
+    }
+
     fun deleteMeeting(meeting: MeetingMinuteEntity) = viewModelScope.launch {
         repo.deleteMeeting(meeting.id)
         toast("Meeting deleted")

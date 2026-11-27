@@ -26,6 +26,7 @@ Open this folder in Android Studio (Koala or newer). Then either connect the tab
 | Recurring | Daily, weekly (pick weekdays), biweekly and monthly, with a repeat interval. Checking one off archives it and creates the next one, subtasks included. |
 | Add Activity pop-up | Title, notes, project, GTD context, priority pills, Today/Tomorrow/None/date picker, and recurrence options. |
 | Minutes of Meeting | Attendees, agenda, notes, decisions and action items. Each action item becomes a **high-priority** planner task, and completion syncs both ways. |
+| Import MoM from Word | **Import Word** on the Minutes of Meeting screen reads a *Discussion Points* document (topics with bullets, *Key Decisions*, and an *Action Tracker* table of Owner / Action / Timeline) and creates or updates the MoM. Action items sync to planner tasks; timelines such as "By Monday" or "End of next week" become due dates. Importing the same document again updates the same MoM and keeps completed items. |
 | Reminders | Checks hourly in the background and sends a notification with *Snooze 1 Hour* / *Dismiss*. Inside the app there's a floating banner and a reminder pop-up. |
 | Backup | Exports and imports a formatted JSON file through the Android file picker. Imports are checked before anything is written. |
 | Delete all data | A Danger Zone dialog showing exact record counts, a *Download Backup First* option, and you must type `DELETE` to confirm. |

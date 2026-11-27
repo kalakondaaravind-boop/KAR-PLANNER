@@ -229,6 +229,9 @@ fun KarPlannerApp(openRemindersSignal: Int = 0, vm: MainViewModel = viewModel())
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importBackup(uri)
     }
+    val momDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importMomDocument(uri) { saved -> meetingEditor = MeetingEditorRequest(saved) }
+    }
     val startExport = { exportLauncher.launch("KAR-Planner-backup-${Ist.todayStr()}.json") }
     val startImport = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) }
     var pendingReportPeriod by remember { mutableStateOf(ReportPeriod.MONTH) }
@@ -431,6 +434,14 @@ fun KarPlannerApp(openRemindersSignal: Int = 0, vm: MainViewModel = viewModel())
                         header = header,
                         onOpen = { meetingEditor = MeetingEditorRequest(it) },
                         onAdd = { meetingEditor = MeetingEditorRequest(null) },
+                        onImport = {
+                            momDocLauncher.launch(
+                                arrayOf(
+                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                    "application/octet-stream",
+                                ),
+                            )
+                        },
                     )
                     else -> {
                         val sections = remember(index, s, today, showCompleted, drillRootId) {

@@ -521,6 +521,11 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
                         header = header,
                         onOpen = { meetingEditor = MeetingEditorRequest(it) },
                         onAdd = { meetingEditor = MeetingEditorRequest(null) },
+                        onImport = {
+                            FileDialogs.open("Import discussion points (Word document)", "docx")?.let { f ->
+                                vm.importMomDocument(f) { saved -> meetingEditor = MeetingEditorRequest(saved) }
+                            }
+                        },
                     )
                     else -> {
                         val sections = remember(index, s, today, showCompleted, drillRootId) {

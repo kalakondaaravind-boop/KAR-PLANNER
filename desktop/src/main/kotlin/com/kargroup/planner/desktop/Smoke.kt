@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
 import com.kargroup.planner.data.MeetingActionItem
 import com.kargroup.planner.data.MeetingMinuteEntity
+import com.kargroup.planner.data.MomDocImport
 import com.kargroup.planner.data.PersonEntity
 import com.kargroup.planner.data.Priority
 import com.kargroup.planner.data.ProjectEntity
@@ -157,6 +158,25 @@ fun main(args: Array<String>) {
             val report = "headers=${t.headers}\nrows=${t.rows}\nmatch=$m\ndata=$data\nresult(added,updated)=$res\n"
             File(out, "upload-result.txt").writeText(report)
             println("SMOKE: upload $res")
+        }
+    }
+    // Word import check: a Discussion Points document becomes a MoM (and re-importing updates it)
+    run {
+        val f = File("smoke-data/discussion-points-sample.docx")
+        if (f.exists()) {
+            val parsed = f.inputStream().use { MomDocImport.parse(it) }
+            val today = Ist.today()
+            val mom = MomDocImport.toMeeting(parsed, emptyList(), today)
+            val again = MomDocImport.toMeeting(parsed, listOf(mom), today)
+            check(parsed.agenda.lines().size == 5) { "MoM import: expected 5 sections, got ${parsed.agenda.lines().size}" }
+            check(parsed.decisions.size == 7) { "MoM import: expected 7 decisions, got ${parsed.decisions.size}" }
+            check(mom.actionItems.size == 13) { "MoM import: expected 13 action items, got ${mom.actionItems.size}" }
+            check(again.id == mom.id && again.actionItems.size == 13) { "MoM import: re-import must update, not duplicate" }
+            File(out, "mom-import-result.txt").writeText(
+                "title=${mom.title}\ndate=${mom.meetingDate}\nagenda=\n${mom.agenda}\n\n${mom.discussionNotes}\n\ndecisions=${mom.keyDecisions}\n" +
+                    mom.actionItems.joinToString("\n") { "${it.assignee} | ${it.dueDate} | ${it.description}" },
+            )
+            println("SMOKE: MoM import ${mom.actionItems.size} actions")
         }
     }
     var vm: MainViewModel? = null

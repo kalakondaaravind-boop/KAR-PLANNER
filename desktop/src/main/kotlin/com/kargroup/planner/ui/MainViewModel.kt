@@ -377,6 +377,25 @@ class MainViewModel(private val karApp: DesktopApp) {
         toast(if (n > 0) "Meeting saved · $n action item(s) synced to planner" else "Meeting saved")
     }
 
+    /**
+     * Reads a Discussion Points Word document and creates or updates the matching MoM, then syncs its
+     * action items to the planner. [onSaved] receives the saved MoM so the screen can open it.
+     */
+    fun importMomDocument(file: java.io.File, onSaved: (MeetingMinuteEntity) -> Unit) = viewModelScope.launch {
+        val parsed = runCatching { file.inputStream().use { com.kargroup.planner.data.MomDocImport.parse(it) } }
+            .getOrElse { toast("Couldn't read ${file.name}: ${it.message ?: "not a valid Word file"}"); return@launch }
+        val existing = meetings.value
+        val meeting = com.kargroup.planner.data.MomDocImport.toMeeting(parsed, existing, Ist.today())
+        val updated = existing.any { it.id == meeting.id }
+        repo.saveMeeting(meeting)
+        val queued = karApp.emails.onMeetingSaved(meeting)
+        if (queued) toast("MoM e-mail ready to review in Outlook E-mails")
+        toast(
+            (if (updated) "MoM updated" else "MoM created") + " from ${file.name} · ${meeting.actionItems.size} action item(s) synced to planner",
+        )
+        onSaved(meeting)
+    }
+
     fun deleteMeeting(meeting: MeetingMinuteEntity) = viewModelScope.launch {
         repo.deleteMeeting(meeting.id)
         toast("Meeting deleted")

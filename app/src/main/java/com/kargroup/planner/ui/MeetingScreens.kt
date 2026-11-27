@@ -109,6 +109,8 @@ fun MeetingsScreen(
     header: @Composable () -> Unit,
     onOpen: (MeetingMinuteEntity) -> Unit,
     onAdd: () -> Unit,
+    /** Shows an "Import Word" button that reads a Discussion Points document into a MoM. */
+    onImport: (() -> Unit)? = null,
 ) {
     val hPad = if (wide) 24.dp else 12.dp
     LazyColumn(
@@ -123,6 +125,8 @@ fun MeetingsScreen(
                 "${meetings.size} record(s) · action items sync to your planner as high priority",
                 "New MoM",
                 onAdd,
+                secondaryLabel = if (onImport != null) "Import Word" else null,
+                onSecondary = onImport,
             )
         }
         if (meetings.isEmpty()) {
