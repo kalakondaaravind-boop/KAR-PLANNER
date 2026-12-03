@@ -219,8 +219,12 @@ try {
     }
 
     /** Marks flagged e-mails as complete in Outlook (only when Outlook is already running). Returns error text or null. */
-    fun completeFlags(entryIds: List<String>): String? =
-        run(JSONObject().put("action", "clearflags").put("passive", true).put("ids", JSONArray(entryIds))).first
+    fun completeFlags(entryIds: List<String>): String? {
+        val (err, json) = run(JSONObject().put("action", "clearflags").put("passive", true).put("ids", JSONArray(entryIds)))
+        if (err != null) return err
+        val cleared = runCatching { JSONObject(json).optInt("cleared", 0) }.getOrDefault(0)
+        return if (cleared == 0 && entryIds.isNotEmpty()) "Outlook could not find or change those e-mails (moved or deleted?)" else null
+    }
 
     /** One change for the due-date calendar items: op is "upsert" or "delete". */
     data class DueOp(val op: String, val taskId: String, val entryId: String, val subject: String, val date: String)

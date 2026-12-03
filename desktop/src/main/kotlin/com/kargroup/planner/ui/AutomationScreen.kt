@@ -363,12 +363,12 @@ private fun BackgroundTab(app: DesktopApp, onToast: (String) -> Unit) {
             Spacer(Modifier.width(8.dp))
             OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit); minutes.toIntOrNull()?.let { m -> j.calendarMinutes = m } }, singleLine = true, modifier = Modifier.width(80.dp))
             Spacer(Modifier.width(8.dp))
-            Text("minutes (5–240)", style = MaterialTheme.typography.bodyMedium, color = KarColors.Ink)
+            Text("minutes (2–240)", style = MaterialTheme.typography.bodyMedium, color = KarColors.Ink)
         }
         Section("Flagged e-mails")
-        Toggle("Make an activity (\"Follow up: subject\", with the flag due date) for every flagged e-mail in Outlook, from all mailboxes, each only once", flagT) { flagT = it; j.flagTasks = it }
+        Toggle("Make an activity (\"Follow up: subject\", with the flag due date) for every flagged e-mail in Outlook, from all mailboxes, each only once. Read every few minutes while Outlook is open", flagT) { flagT = it; j.flagTasks = it }
         Section("Write back to Outlook")
-        Toggle("When an activity made from a flagged e-mail is completed, mark that e-mail's flag as complete in Outlook", clear) { clear = it; j.clearFlags = it }
+        Toggle("When an activity made from a flagged e-mail is marked completed, mark that e-mail's flag as complete in Outlook (within about a minute)", clear) { clear = it; j.clearFlags = it }
         Toggle("Show my planner due dates on my Outlook calendar (all-day items \"Due: …\", category KAR Planner, next 90 days)", due) { due = it; j.dueSync = it }
         Row {
             OutlinedButton(onClick = { scope.launch { onToast(j.removeDueItems()) } }) { Text("Remove those items from Outlook") }

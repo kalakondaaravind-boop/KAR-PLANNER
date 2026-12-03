@@ -60,6 +60,7 @@ class BackgroundJobs(private val app: DesktopApp) {
 
     @Volatile private var notBefore = 0L
     @Volatile private var lastTimerAlert = 0L
+    @Volatile private var flagRetryAt = 0L
 
     // ---------------------------------------------------------------- settings (kept in the desktop preferences)
 
@@ -69,7 +70,7 @@ class BackgroundJobs(private val app: DesktopApp) {
     private fun setStr(k: String, v: String) = prefs.edit().putString(k, v).apply()
 
     var calendarAuto: Boolean get() = bool("job_cal_mom", true); set(v) = setBool("job_cal_mom", v)
-    var calendarMinutes: Int get() = str("job_cal_minutes", "15").toIntOrNull()?.coerceIn(5, 240) ?: 15; set(v) = setStr("job_cal_minutes", v.toString())
+    var calendarMinutes: Int get() = str("job_cal_minutes", "5").toIntOrNull()?.coerceIn(2, 240) ?: 5; set(v) = setStr("job_cal_minutes", v.toString())
     var flagTasks: Boolean get() = bool("job_flag_tasks", true); set(v) = setBool("job_flag_tasks", v)
     var clearFlags: Boolean get() = bool("job_clear_flags", true); set(v) = setBool("job_clear_flags", v)
     var dueSync: Boolean get() = bool("job_due_sync", false); set(v) = setBool("job_due_sync", v)
@@ -114,6 +115,8 @@ class BackgroundJobs(private val app: DesktopApp) {
         timerTick()
         if (watchTranscripts) runCatching { transcriptsTick() }
         val now = System.currentTimeMillis()
+        // a completed activity clears its e-mail flag within about a minute (only talks to Outlook when something is waiting)
+        if (OutlookCalendar.isSupported && clearFlags && now >= flagRetryAt) runCatching { completeFlagsOfDone() }
         if (OutlookCalendar.isSupported && now >= notBefore && now - _lastSync.value >= calendarMinutes * 60_000L) refreshCalendar(manual = false)
     }
 
@@ -274,7 +277,8 @@ class BackgroundJobs(private val app: DesktopApp) {
         writeJson("mail-links.json", links)
         if (doneIds.isEmpty()) return
         val err = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OutlookCalendar.completeFlags(doneIds.map { links.getString(it) }) }
-        if (err == null) {
+        if (err != null) { flagRetryAt = System.currentTimeMillis() + 3 * 60_000L; return }
+        run {
             doneIds.forEach { links.remove(it) }
             writeJson("mail-links.json", links)
             _writeNote.value = "Marked ${doneIds.size} flagged e-mail${if (doneIds.size == 1) "" else "s"} as complete in Outlook"
