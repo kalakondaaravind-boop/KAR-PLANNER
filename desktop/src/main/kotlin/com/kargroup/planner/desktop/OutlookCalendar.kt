@@ -13,7 +13,7 @@ data class CalEvent(
     val location: String, val organizer: String, val attendees: List<String>, val allDay: Boolean,
 )
 
-data class FlaggedMail(val id: String, val subject: String, val from: String, val received: String, val preview: String)
+data class FlaggedMail(val id: String, val subject: String, val from: String, val received: String, val preview: String, val due: String = "")
 
 data class OutlookSnapshot(val events: List<CalEvent>, val flagged: List<FlaggedMail>, val error: String? = null)
 
@@ -71,7 +71,8 @@ try {
       try {
         ${'$'}b = [string]${'$'}m.Body; if (${'$'}b.Length -gt 300) { ${'$'}b = ${'$'}b.Substring(0, 300) }
         ${'$'}mail += @{ id = [string]${'$'}m.EntryID; subject = [string]${'$'}m.Subject; from = [string]${'$'}m.SenderName
-          received = ${'$'}m.ReceivedTime.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); preview = ${'$'}b }
+          received = ${'$'}m.ReceivedTime.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); preview = ${'$'}b
+          due = ${'$'}(if (${'$'}m.TaskDueDate.Year -lt 3000) { ${'$'}m.TaskDueDate.ToString('yyyy-MM-dd', ${'$'}ci) } else { '' }) }
       } catch { }
     }
   }
@@ -144,7 +145,7 @@ object CalendarLogic {
         val ml = o.optJSONArray("mail") ?: JSONArray()
         val mail = (0 until ml.length()).map { i ->
             val m = ml.getJSONObject(i)
-            FlaggedMail(m.optString("id"), m.optString("subject").ifBlank { "(no subject)" }, m.optString("from"), m.optString("received"), m.optString("preview").replace(Regex("\\s+"), " ").trim())
+            FlaggedMail(m.optString("id"), m.optString("subject").ifBlank { "(no subject)" }, m.optString("from"), m.optString("received"), m.optString("preview").replace(Regex("\\s+"), " ").trim(), m.optString("due"))
         }
         return OutlookSnapshot(events, mail)
     }

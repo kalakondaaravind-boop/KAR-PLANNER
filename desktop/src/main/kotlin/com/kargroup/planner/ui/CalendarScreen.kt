@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -54,6 +55,7 @@ fun CalendarScreen(
     onCreateMom: (CalEvent) -> Unit,
     onCreateAllMoms: (List<CalEvent>) -> Unit,
     onCreateTask: (String, String?) -> Unit,
+    onCreateMailTasks: (List<FlaggedMail>) -> Unit,
     onToast: (String) -> Unit,
 ) {
     var days by remember { mutableStateOf(14) }
@@ -98,7 +100,7 @@ fun CalendarScreen(
                 }
             }
             tab == 0 -> CalendarList(s, tasks, days, onCreateMom, onCreateTask)
-            else -> MailList(s.flagged, onCreateTask)
+            else -> MailList(s.flagged, onCreateMailTasks)
         }
     }
     if (inviteOpen) InviteDialog(onDismiss = { inviteOpen = false }) { subject, start, mins, who, body ->
@@ -156,18 +158,19 @@ private fun CalendarList(s: OutlookSnapshot, tasks: List<TaskEntity>, days: Int,
 }
 
 @Composable
-private fun MailList(mail: List<FlaggedMail>, onCreateTask: (String, String?) -> Unit) {
+private fun MailList(mail: List<FlaggedMail>, onCreateTasks: (List<FlaggedMail>) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
+        if (mail.isNotEmpty()) item { Button(onClick = { onCreateTasks(mail) }) { Text("Create action plan: ${mail.size} activit${if (mail.size == 1) "y" else "ies"} from flagged e-mails") } }
         if (mail.isEmpty()) item { Text("No flagged e-mails in your Inbox. Flag an e-mail in Outlook to see it here.", color = KarColors.Slate) }
         items(mail) { m ->
             DepthCard(Modifier.fillMaxWidth(), elevation = 2.dp) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(m.subject, style = MaterialTheme.typography.bodyMedium, color = KarColors.Ink, fontWeight = FontWeight.Medium)
-                        Text("${m.from} · ${m.received.replace('T', ' ').take(16)}", style = MaterialTheme.typography.labelSmall, color = KarColors.Slate)
+                        Text("${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.due.isNotBlank()) " · flag due ${m.due}" else ""), style = MaterialTheme.typography.labelSmall, color = KarColors.Slate)
                         if (m.preview.isNotBlank()) Text(m.preview.take(180), style = MaterialTheme.typography.bodySmall, color = KarColors.Slate)
                     }
-                    TextButton(onClick = { onCreateTask("REPLY: ${m.subject.uppercase()} (${m.from})", null) }) { Text("Create activity") }
+                    TextButton(onClick = { onCreateTasks(listOf(m)) }) { Text("Create activity") }
                 }
             }
         }

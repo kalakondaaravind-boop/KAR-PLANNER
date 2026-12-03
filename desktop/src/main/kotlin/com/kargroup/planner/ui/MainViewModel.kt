@@ -470,6 +470,23 @@ class MainViewModel(private val karApp: DesktopApp) {
         toast(if (made == 0) "Minutes already exist for these meetings" else "$made meeting(s) added to Minutes of Meeting")
     }
 
+    /** Turns flagged Outlook e-mails into activities (flag due date if any); mails already added are skipped. */
+    fun tasksFromMail(mails: List<com.kargroup.planner.desktop.FlaggedMail>) = viewModelScope.launch {
+        val open = tasks.value.filter { !it.done }.map { it.text.uppercase() }.toSet()
+        var made = 0
+        mails.forEach { m ->
+            val text = "FOLLOW UP: ${m.subject}".uppercase().take(200)
+            if (text in open) return@forEach
+            repo.saveTask(TaskEntity(
+                text = text, dueDate = m.due.ifBlank { null },
+                notes = "From ${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.preview.isNotBlank()) "\n${m.preview}" else ""),
+                createdAt = System.currentTimeMillis() + made,
+            ))
+            made++
+        }
+        toast(if (made == 0) "These e-mails are already in your planner" else "$made activit${if (made == 1) "y" else "ies"} created from flagged e-mails")
+    }
+
     fun createTask(text: String, dueDate: String?) = viewModelScope.launch {
         repo.saveTask(TaskEntity(text = text.take(200), dueDate = dueDate))
         toast("Activity created")
