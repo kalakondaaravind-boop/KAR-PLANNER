@@ -196,6 +196,8 @@ fun MeetingEditorDialog(
     onExportWord: ((MeetingMinuteEntity) -> Unit)? = null,
     /** Desktop: opens the minutes as an Outlook invite to the participants. */
     onSendInvite: ((MeetingMinuteEntity) -> Unit)? = null,
+    /** Desktop: fills THIS meeting from a Word minutes file (or transcript). */
+    onUploadDocument: ((MeetingMinuteEntity) -> Unit)? = null,
 ) {
     val nowIst = Ist.now()
     var title by remember { mutableStateOf(existing?.title ?: "") }
@@ -265,6 +267,11 @@ fun MeetingEditorDialog(
                     if (onExportWord != null && title.isNotBlank()) {
                         androidx.compose.material3.TextButton(onClick = { onExportWord(buildMeeting()) }) {
                             Text("Export Word", color = Color.White)
+                        }
+                    }
+                    if (onUploadDocument != null && title.isNotBlank()) {
+                        androidx.compose.material3.TextButton(onClick = { onUploadDocument(buildMeeting()) }) {
+                            Text("Upload Word MoM", color = Color.White)
                         }
                     }
                     if (onSendInvite != null && title.isNotBlank()) {

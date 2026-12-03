@@ -174,6 +174,10 @@ fun main(args: Array<String>) {
             check(parsed.decisions.size == 7) { "MoM import: expected 7 decisions, got ${parsed.decisions.size}" }
             check(mom.actionItems.size == 13) { "MoM import: expected 13 action items, got ${mom.actionItems.size}" }
             check(again.id == mom.id && again.actionItems.size == 13) { "MoM import: re-import must update, not duplicate" }
+            // uploading a Word MoM into an existing (calendar) meeting keeps its id, title, date and time
+            val cal = com.kargroup.planner.data.MeetingMinuteEntity(title = "Weekly review", meetingDate = "2026-12-03", meetingTime = "14:00", attendees = listOf("Asha"))
+            val filled = MomDocImport.toMeeting(parsed.copy(explicitTitle = cal.title, date = cal.meetingDate, time = null), listOf(cal), today)
+            check(filled.id == cal.id && filled.meetingTime == "14:00" && filled.title == "Weekly review" && filled.actionItems.size == 13 && "Asha" in filled.attendees) { "Upload into existing meeting failed: $filled" }
             File(out, "mom-import-result.txt").writeText(
                 "title=${mom.title}\ndate=${mom.meetingDate}\nagenda=\n${mom.agenda}\n\n${mom.discussionNotes}\n\ndecisions=${mom.keyDecisions}\n" +
                     mom.actionItems.joinToString("\n") { "${it.assignee} | ${it.dueDate} | ${it.description}" },

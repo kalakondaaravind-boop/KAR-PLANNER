@@ -136,17 +136,47 @@ try {
   }
   ${'$'}diag = 'Outlook calendar "' + ${'$'}ns.GetDefaultFolder(9).Name + '": ' + ${'$'}events.Count + ' meeting(s) found' + ${'$'}(if (${'$'}used) { ' (filter: ' + ${'$'}used + ')' } else { '' }) + ${'$'}(if (${'$'}errCount -gt 0) { '; ' + ${'$'}errCount + ' item(s) skipped: ' + ${'$'}errMsg } else { '' })
   ${'$'}mail = @()
+  ${'$'}mailSeen = @{}
+  ${'$'}mailNote = ''
   if (${'$'}r.mail) {
-    ${'$'}inbox = ${'$'}ns.GetDefaultFolder(6).Items
-    foreach (${'$'}m in ${'$'}inbox.Restrict('[FlagStatus] = 2')) {
-      if (${'$'}mail.Count -ge 60) { break }
+    # every flagged e-mail: the Inbox of each account, plus Outlook's To-Do list (flagged mail from any folder)
+    ${'$'}folders = @()
+    try { foreach (${'$'}st in ${'$'}ns.Stores) { try { ${'$'}folders += ${'$'}st.GetDefaultFolder(6) } catch { } } } catch { }
+    if (${'$'}folders.Count -eq 0) { try { ${'$'}folders += ${'$'}ns.GetDefaultFolder(6) } catch { } }
+    foreach (${'$'}fo in ${'$'}folders) {
       try {
-        ${'$'}b = [string]${'$'}m.Body; if (${'$'}b.Length -gt 300) { ${'$'}b = ${'$'}b.Substring(0, 300) }
-        ${'$'}mail += @{ id = [string]${'$'}m.EntryID; subject = [string]${'$'}m.Subject; from = [string]${'$'}m.SenderName
-          received = ${'$'}m.ReceivedTime.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); preview = ${'$'}b
-          due = ${'$'}(if (${'$'}m.TaskDueDate.Year -lt 3000) { ${'$'}m.TaskDueDate.ToString('yyyy-MM-dd', ${'$'}ci) } else { '' }) }
-      } catch { }
+        foreach (${'$'}m in ${'$'}fo.Items.Restrict('[FlagStatus] = 2')) {
+          if (${'$'}mail.Count -ge 100) { break }
+          try {
+            ${'$'}id = [string]${'$'}m.EntryID
+            if (${'$'}mailSeen.ContainsKey(${'$'}id)) { continue }
+            ${'$'}mailSeen[${'$'}id] = ${'$'}true
+            ${'$'}b = [string]${'$'}m.Body; if (${'$'}b.Length -gt 300) { ${'$'}b = ${'$'}b.Substring(0, 300) }
+            ${'$'}mail += @{ id = ${'$'}id; subject = [string]${'$'}m.Subject; from = [string]${'$'}m.SenderName
+              received = ${'$'}m.ReceivedTime.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); preview = ${'$'}b
+              due = ${'$'}(if (${'$'}m.TaskDueDate.Year -lt 3000) { ${'$'}m.TaskDueDate.ToString('yyyy-MM-dd', ${'$'}ci) } else { '' }) }
+          } catch { }
+        }
+      } catch { ${'$'}mailNote = ${'$'}_.Exception.Message }
     }
+    try {
+      ${'$'}todo = ${'$'}ns.GetDefaultFolder(28)
+      foreach (${'$'}m in ${'$'}todo.Items) {
+        if (${'$'}mail.Count -ge 100) { break }
+        try {
+          if (-not ([string]${'$'}m.MessageClass).StartsWith('IPM.Note')) { continue }
+          if (${'$'}m.FlagStatus -ne 2) { continue }
+          ${'$'}id = [string]${'$'}m.EntryID
+          if (${'$'}mailSeen.ContainsKey(${'$'}id)) { continue }
+          ${'$'}mailSeen[${'$'}id] = ${'$'}true
+          ${'$'}b = [string]${'$'}m.Body; if (${'$'}b.Length -gt 300) { ${'$'}b = ${'$'}b.Substring(0, 300) }
+          ${'$'}mail += @{ id = ${'$'}id; subject = [string]${'$'}m.Subject; from = [string]${'$'}m.SenderName
+            received = ${'$'}m.ReceivedTime.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); preview = ${'$'}b
+            due = ${'$'}(if (${'$'}m.TaskDueDate.Year -lt 3000) { ${'$'}m.TaskDueDate.ToString('yyyy-MM-dd', ${'$'}ci) } else { '' }) }
+        } catch { }
+      }
+    } catch { if (-not ${'$'}mailNote) { ${'$'}mailNote = 'To-Do list: ' + ${'$'}_.Exception.Message } }
+    ${'$'}diag = ${'$'}diag + '; ' + ${'$'}mail.Count + ' flagged e-mail(s) found in ' + ${'$'}folders.Count + ' mailbox(es)' + ${'$'}(if (${'$'}mailNote) { ' (' + ${'$'}mailNote + ')' } else { '' })
   }
   Done @{ events = @(${'$'}events); mail = @(${'$'}mail); diag = ${'$'}diag }
 } catch { Write-Output ('FATAL ' + ${'$'}_.Exception.Message); exit 3 }

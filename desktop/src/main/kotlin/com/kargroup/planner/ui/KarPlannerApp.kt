@@ -791,7 +791,7 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
     meetingEditor?.let { req ->
         // createdAt == -1 marks a "new meeting with a preset project" template.
         val isTemplate = req.meeting?.createdAt == -1L
-        MeetingEditorDialog(
+        androidx.compose.runtime.key(req.meeting) { MeetingEditorDialog(
             existing = if (isTemplate) null else req.meeting,
             projects = projects,
             people = persons,
@@ -800,10 +800,15 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
             onSave = { vm.saveMeeting(it); meetingEditor = null },
             onDelete = { vm.deleteMeeting(it); meetingEditor = null },
             onSendInvite = { vm.sendMinutesInvite(it) },
+            onUploadDocument = { m ->
+                FileDialogs.openAny("Choose the Word minutes (or a Teams transcript) for this meeting", listOf("docx", "vtt", "txt"))?.let { f ->
+                    vm.importIntoMeeting(f, m) { saved -> meetingEditor = MeetingEditorRequest(saved) }
+                }
+            },
             onExportWord = { m ->
                 FileDialogs.save("Save minutes as a Word document", com.kargroup.planner.data.MomDocExport.fileName(m))?.let { vm.exportMomWord(m, it) }
             },
-        )
+        ) }
     }
 
     if (showReminders) {

@@ -70,6 +70,7 @@ class BackgroundJobs(private val app: DesktopApp) {
 
     var calendarAuto: Boolean get() = bool("job_cal_mom", true); set(v) = setBool("job_cal_mom", v)
     var calendarMinutes: Int get() = str("job_cal_minutes", "15").toIntOrNull()?.coerceIn(5, 240) ?: 15; set(v) = setStr("job_cal_minutes", v.toString())
+    var flagTasks: Boolean get() = bool("job_flag_tasks", true); set(v) = setBool("job_flag_tasks", v)
     var clearFlags: Boolean get() = bool("job_clear_flags", true); set(v) = setBool("job_clear_flags", v)
     var dueSync: Boolean get() = bool("job_due_sync", false); set(v) = setBool("job_due_sync", v)
     var watchTranscripts: Boolean get() = bool("job_tx_watch", true); set(v) { setBool("job_tx_watch", v); if (v) setStr("job_tx_since", System.currentTimeMillis().toString()) }
@@ -92,6 +93,7 @@ class BackgroundJobs(private val app: DesktopApp) {
     fun linkMail(taskId: String, entryId: String) {
         if (entryId.isBlank()) return
         val o = readJson("mail-links.json"); o.put(taskId, entryId); writeJson("mail-links.json", o)
+        val seen = readJson("mail-seen.json"); seen.put(entryId, true); writeJson("mail-seen.json", seen)
     }
 
     // ---------------------------------------------------------------- loop
@@ -210,6 +212,7 @@ class BackgroundJobs(private val app: DesktopApp) {
             _lastSync.value = now
             if (snap.error == null) {
                 runCatching { autoMinutes(snap) }
+                runCatching { autoMailTasks(snap) }
                 runCatching { completeFlagsOfDone() }
                 runCatching { syncDueDates() }
             }
@@ -236,12 +239,39 @@ class BackgroundJobs(private val app: DesktopApp) {
         if (made > 0) notices.tryEmit("$made meeting${if (made == 1) "" else "s"} from your Outlook calendar added to Minutes of Meeting")
     }
 
+    /** Every flagged e-mail that has no activity yet becomes one (once; deleting the activity does not bring it back). */
+    private suspend fun autoMailTasks(snap: OutlookSnapshot) {
+        if (!flagTasks || snap.flagged.isEmpty()) return
+        val seen = readJson("mail-seen.json")
+        val openTexts = app.database.snapshot().tasks.filter { !it.done }.map { it.text.uppercase() }.toSet()
+        var made = 0
+        for (m in snap.flagged) {
+            if (seen.has(m.id)) continue
+            val text = "FOLLOW UP: ${m.subject}".uppercase().take(200)
+            seen.put(m.id, true)
+            if (text in openTexts) continue
+            val t = TaskEntity(
+                text = text, dueDate = m.due.ifBlank { null },
+                notes = "From ${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.preview.isNotBlank()) "\n${m.preview}" else ""),
+                createdAt = System.currentTimeMillis() + made,
+            )
+            repo.saveTask(t)
+            val links = readJson("mail-links.json"); links.put(t.id, m.id); writeJson("mail-links.json", links)
+            made++
+        }
+        writeJson("mail-seen.json", seen)
+        if (made > 0) notices.tryEmit("$made flagged e-mail${if (made == 1) "" else "s"} from Outlook added as activities")
+    }
+
     private suspend fun completeFlagsOfDone() {
         if (!clearFlags) return
         val links = readJson("mail-links.json")
         if (links.length() == 0) return
         val tasks = app.database.snapshot().tasks.associateBy { it.id }
-        val doneIds = links.keys().asSequence().filter { tasks[it]?.done != false }.toList() // done, or the activity was deleted
+        // an activity that was deleted just ends the link; the e-mail keeps its flag
+        links.keys().asSequence().toList().filter { tasks[it] == null }.forEach { links.remove(it) }
+        val doneIds = links.keys().asSequence().filter { tasks[it]?.done == true }.toList()
+        writeJson("mail-links.json", links)
         if (doneIds.isEmpty()) return
         val err = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OutlookCalendar.completeFlags(doneIds.map { links.getString(it) }) }
         if (err == null) {

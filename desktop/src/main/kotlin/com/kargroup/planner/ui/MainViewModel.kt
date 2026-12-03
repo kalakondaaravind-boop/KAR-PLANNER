@@ -402,6 +402,26 @@ class MainViewModel(private val karApp: DesktopApp) {
         onSaved(meeting)
     }
 
+    /** Puts a Word MoM (or a transcript) into this meeting: keeps its title, date and time, fills discussion, decisions and actions. */
+    fun importIntoMeeting(file: java.io.File, current: MeetingMinuteEntity, onSaved: (MeetingMinuteEntity) -> Unit) = viewModelScope.launch {
+        val isTranscript = file.extension.lowercase() in setOf("vtt", "txt")
+        val parsed = runCatching {
+            if (isTranscript) {
+                val fileDate = java.time.Instant.ofEpochMilli(file.lastModified()).atZone(java.time.ZoneId.of("Asia/Kolkata")).toLocalDate()
+                com.kargroup.planner.data.TranscriptImport.toParsed(file.readText(Charsets.UTF_8), file.name, fileDate)
+            } else file.inputStream().use { com.kargroup.planner.data.MomDocImport.parse(it) }
+        }.getOrElse { toast("Couldn't read ${file.name}: ${it.message ?: "not a valid file"}"); return@launch }
+        val forced = parsed.copy(explicitTitle = current.title, date = current.meetingDate, time = null)
+        val others = meetings.value.filter { it.id != current.id }
+        val meeting = com.kargroup.planner.data.MomDocImport.toMeeting(forced, others + current, Ist.today())
+            .let { if (it.id == current.id) it else it.copy(id = current.id, createdAt = current.createdAt) }
+        repo.saveMeeting(meeting)
+        val queued = karApp.emails.onMeetingSaved(meeting)
+        if (queued) toast("MoM e-mail ready to review in Outlook E-mails")
+        toast("Minutes updated from ${file.name} · ${meeting.actionItems.size} action item(s) synced to planner")
+        onSaved(meeting)
+    }
+
     /** Saves the minutes as a Word file and opens it. */
     fun exportMomWord(meeting: MeetingMinuteEntity, file: java.io.File) = viewModelScope.launch {
         val target = if (file.name.endsWith(".docx", ignoreCase = true)) file else java.io.File(file.parentFile, file.name + ".docx")
