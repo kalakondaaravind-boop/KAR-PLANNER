@@ -195,6 +195,16 @@ fun main(args: Array<String>) {
         check(q != null && q.assignee == "FALGUNI" && q.priority == "high" && q.dueDate != null) { "QuickParse failed: $q" }
         val ins = app.database.snapshot().let { InsightsCalc.compute(it.tasks, it.meetings) }
         check(ins.forecastWeeks.size == 4 && ins.ageBuckets.size == 4) { "Insights: unexpected shape" }
+        // Outlook answer parsing and free-time logic (Outlook itself is not available on the build machine)
+        val snap = CalendarLogic.parse("""{"events":[{"id":"a","subject":"Weekly review","start":"2026-12-04T10:00:00","end":"2026-12-04T11:00:00","location":"Teams","organizer":"A","attendees":"Falguni Thanvi; Vikrant","allDay":false},{"id":"b","subject":"Offsite","start":"2026-12-04T00:00:00","end":"2026-12-05T00:00:00","location":"","organizer":"","attendees":"","allDay":true},{"id":"c","subject":"Client call","start":"2026-12-04T14:00:00","end":"2026-12-04T15:30:00","location":"","organizer":"","attendees":"","allDay":false}],"mail":[{"id":"m","subject":"Pending sign-off","from":"Joydeep","received":"2026-12-03T09:00:00","preview":"please  confirm\nthe LOI"}]}""")
+        check(snap.events.size == 3 && snap.flagged.size == 1 && snap.flagged[0].preview == "please confirm the LOI") { "Calendar parse failed: $snap" }
+        val free = CalendarLogic.freeSlots(snap.events, java.time.LocalDate.of(2026, 12, 4))
+        check(free.map { it.first.toString() + "-" + it.second } == listOf("09:00-10:00", "11:00-14:00", "15:30-18:00")) { "Free slots wrong: $free" }
+        val ruleTask = com.kargroup.planner.data.TaskEntity(text = "SEND LOI", dueDate = "2026-11-25", priority = "medium")
+        val changes = RulesEngine.preview(listOf(Rule(name = "Escalate", condition = "OVERDUE_DAYS", conditionValue = "3", action = "SET_PRIORITY", actionValue = "very_high")), listOf(ruleTask), java.time.LocalDate.of(2026, 12, 3))
+        check(changes.size == 1 && changes[0].after.priority == "very_high") { "Rules engine failed: $changes" }
+        check(RulesEngine.preview(listOf(Rule(name = "x", condition = "OVERDUE_DAYS", conditionValue = "30", action = "SET_PRIORITY", actionValue = "high")), listOf(ruleTask), java.time.LocalDate.of(2026, 12, 3)).isEmpty()) { "Rule matched too early" }
+        check(TimeCalc.hm(125) == "2 h 05 min" && TimeCalc.csv(listOf(TimeEntry(label = "A, B", start = 0, end = 120_000)), java.time.ZoneId.of("UTC")).contains("\"A, B\"")) { "Time calc failed" }
         println("SMOKE: insights owners=${ins.owners.size} forecastRows=${ins.forecast.size} openActions=${ins.openActions.size}")
     }
     var vm: MainViewModel? = null
@@ -211,6 +221,9 @@ fun main(args: Array<String>) {
         "screen-6-dashboard" to Screen.Dashboard,
         "screen-6a-insights" to Screen.Insights,
         "screen-6b-decisions" to Screen.Decisions,
+        "screen-6c-calendar" to Screen.Calendar,
+        "screen-6d-timesheet" to Screen.Timesheet,
+        "screen-6e-automation" to Screen.Automation,
         "screen-7-board" to Screen.Board,
         "screen-8-table" to Screen.Table,
         "screen-9-templates" to Screen.Templates,

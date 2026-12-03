@@ -382,8 +382,13 @@ class MainViewModel(private val karApp: DesktopApp) {
      * action items to the planner. [onSaved] receives the saved MoM so the screen can open it.
      */
     fun importMomDocument(file: java.io.File, onSaved: (MeetingMinuteEntity) -> Unit) = viewModelScope.launch {
-        val parsed = runCatching { file.inputStream().use { com.kargroup.planner.data.MomDocImport.parse(it) } }
-            .getOrElse { toast("Couldn't read ${file.name}: ${it.message ?: "not a valid Word file"}"); return@launch }
+        val isTranscript = file.extension.lowercase() in setOf("vtt", "txt")
+        val parsed = runCatching {
+            if (isTranscript) {
+                val fileDate = java.time.Instant.ofEpochMilli(file.lastModified()).atZone(java.time.ZoneId.of("Asia/Kolkata")).toLocalDate()
+                com.kargroup.planner.data.TranscriptImport.toParsed(file.readText(Charsets.UTF_8), file.name, fileDate)
+            } else file.inputStream().use { com.kargroup.planner.data.MomDocImport.parse(it) }
+        }.getOrElse { toast("Couldn't read ${file.name}: ${it.message ?: "not a valid file"}"); return@launch }
         val existing = meetings.value
         val meeting = com.kargroup.planner.data.MomDocImport.toMeeting(parsed, existing, Ist.today())
         val updated = existing.any { it.id == meeting.id }
@@ -429,6 +434,33 @@ class MainViewModel(private val karApp: DesktopApp) {
             )
         }
         toast("${items.size} activit${if (items.size == 1) "y" else "ies"} created")
+    }
+
+
+    /** Creates a Minutes of Meeting from an Outlook calendar event (re-uses an existing one for the same title and day). */
+    fun meetingFromEvent(ev: com.kargroup.planner.desktop.CalEvent, onSaved: (MeetingMinuteEntity) -> Unit) = viewModelScope.launch {
+        val date = ev.start.toLocalDate().toString()
+        val existing = meetings.value.firstOrNull { it.title.equals(ev.subject, true) && it.meetingDate == date }
+        val minutes = java.time.Duration.between(ev.start, ev.end).toMinutes().toInt().coerceIn(5, 600)
+        val m = existing ?: MeetingMinuteEntity(
+            title = ev.subject, meetingDate = date, meetingTime = "%02d:%02d".format(ev.start.hour, ev.start.minute),
+            durationMinutes = minutes, attendees = ev.attendees.map { it.substringBefore('<').trim() }.filter { it.isNotBlank() },
+            agenda = ev.location.takeIf { it.isNotBlank() }?.let { "Location: $it" } ?: "",
+        )
+        if (existing == null) repo.saveMeeting(m)
+        toast(if (existing == null) "Minutes created from the Outlook meeting" else "Opened the existing minutes")
+        onSaved(m)
+    }
+
+    fun createTask(text: String, dueDate: String?) = viewModelScope.launch {
+        repo.saveTask(TaskEntity(text = text.take(200), dueDate = dueDate))
+        toast("Activity created")
+    }
+
+    /** Applies the changes shown in the automation preview. */
+    fun applyRuleChanges(changes: List<com.kargroup.planner.desktop.RuleChange>) = viewModelScope.launch {
+        changes.forEach { repo.saveTask(it.after) }
+        toast("${changes.size} change${if (changes.size == 1) "" else "s"} applied")
     }
 
     fun deleteMeeting(meeting: MeetingMinuteEntity) = viewModelScope.launch {

@@ -343,6 +343,9 @@ internal fun Sidebar(
             NavItem("Commercials", Icons.Outlined.Payments, screen == Screen.Commercials, null) { onNavigate(Screen.Commercials) }
             NavItem("Insights", Icons.Outlined.Insights, screen == Screen.Insights, null) { onNavigate(Screen.Insights) }
             NavItem("Decisions & actions", Icons.Outlined.Gavel, screen == Screen.Decisions, null) { onNavigate(Screen.Decisions) }
+            NavItem("Outlook calendar", Icons.Outlined.DateRange, screen == Screen.Calendar, null) { onNavigate(Screen.Calendar) }
+            NavItem("Time tracking", Icons.Outlined.Schedule, screen == Screen.Timesheet, null) { onNavigate(Screen.Timesheet) }
+            NavItem("Automation rules", Icons.Outlined.Insights, screen == Screen.Automation, null) { onNavigate(Screen.Automation) }
         }
         NavItem("Today", Icons.Outlined.Today, screen == Screen.Today, counts.today) { onNavigate(Screen.Today) }
         NavItem("Inbox", Icons.Outlined.Inbox, screen == Screen.Inbox, counts.inbox) { onNavigate(Screen.Inbox) }

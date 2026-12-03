@@ -31,6 +31,10 @@ sealed interface Screen {
     /** Desktop only: management insights, and the decision / open-action log across meetings. */
     data object Insights : Screen
     data object Decisions : Screen
+    /** Desktop only: Outlook calendar and flagged mail, time tracking, automation rules. */
+    data object Calendar : Screen
+    data object Timesheet : Screen
+    data object Automation : Screen
     /** Review page for one person; [name] is null for "Unassigned". */
     data class Person(val name: String?) : Screen
     data class Project(val id: String) : Screen

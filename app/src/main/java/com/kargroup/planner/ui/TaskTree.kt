@@ -371,6 +371,6 @@ fun buildSections(
         Screen.Projects, Screen.Meetings, Screen.Schedule, Screen.Journal, Screen.People,
         Screen.Reports, Screen.Search, Screen.Settings, Screen.Emails,
         Screen.Dashboard, Screen.Board, Screen.Table, Screen.Templates, Screen.Tracker, Screen.Commercials,
-        Screen.Insights, Screen.Decisions -> emptyList()
+        Screen.Insights, Screen.Decisions, Screen.Calendar, Screen.Timesheet, Screen.Automation -> emptyList()
     }
 }

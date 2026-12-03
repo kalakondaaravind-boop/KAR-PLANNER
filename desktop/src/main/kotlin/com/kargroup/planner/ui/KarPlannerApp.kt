@@ -296,7 +296,8 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
                 if (!wide && screen != Screen.Meetings && screen != Screen.Projects && screen != Screen.Journal && screen != Screen.People &&
                     screen != Screen.Reports && screen != Screen.Search && screen != Screen.Settings && screen != Screen.Emails &&
                     screen != Screen.Dashboard && screen != Screen.Board && screen != Screen.Table && screen != Screen.Templates && screen != Screen.Tracker && screen != Screen.Commercials &&
-                    screen != Screen.Insights && screen != Screen.Decisions
+                    screen != Screen.Insights && screen != Screen.Decisions &&
+                    screen != Screen.Calendar && screen != Screen.Timesheet && screen != Screen.Automation
                 ) {
                     ExtendedFloatingActionButton(
                         onClick = openAddActivity,
@@ -484,6 +485,32 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
                         meetings = meetings,
                         onOpenMeeting = { meetingEditor = MeetingEditorRequest(it) },
                     )
+                    Screen.Calendar -> CalendarScreen(
+                        tasks = tasks,
+                        onCreateMom = { ev -> vm.meetingFromEvent(ev) { saved -> meetingEditor = MeetingEditorRequest(saved) } },
+                        onCreateTask = { text, due -> vm.createTask(text, due) },
+                        onToast = { vm.toast(it) },
+                    )
+                    Screen.Timesheet -> {
+                        val timeEntries by app.timeTracker.entries.collectAsState()
+                        TimesheetScreen(
+                            entries = timeEntries, tasks = tasks,
+                            onStart = { id, l -> app.timeTracker.start(id, l) },
+                            onStop = { app.timeTracker.stop() },
+                            onAddManual = { id, l, st, m -> app.timeTracker.addManual(id, l, st, m) },
+                            onDelete = { app.timeTracker.remove(it) },
+                            onExportCsv = { csv -> FileDialogs.save("Save time sheet for Excel", "KAR-Planner-time-${Ist.todayStr()}.csv")?.let { vm.saveTextFile(it, csv) } },
+                        )
+                    }
+                    Screen.Automation -> {
+                        val ruleList by app.rules.rules.collectAsState()
+                        AutomationScreen(
+                            rules = ruleList, tasks = tasks,
+                            onSaveRule = { app.rules.upsert(it) },
+                            onDeleteRule = { app.rules.remove(it) },
+                            onApply = { vm.applyRuleChanges(it) },
+                        )
+                    }
                     Screen.Templates -> TemplatesScreen(
                         activities = activityTemplates,
                         meetings = meetingTemplates,
@@ -537,7 +564,7 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
                         onOpen = { meetingEditor = MeetingEditorRequest(it) },
                         onAdd = { meetingEditor = MeetingEditorRequest(null) },
                         onImport = {
-                            FileDialogs.open("Import discussion points (Word document)", "docx")?.let { f ->
+                            FileDialogs.openAny("Import a Word document (discussion points) or a Teams transcript (.vtt / .txt)", listOf("docx", "vtt", "txt"))?.let { f ->
                                 vm.importMomDocument(f) { saved -> meetingEditor = MeetingEditorRequest(saved) }
                             }
                         },
@@ -943,6 +970,9 @@ fun screenTitle(screen: Screen, projects: Map<String, ProjectEntity>, contexts: 
     Screen.Commercials -> "Commercials Tracker"
     Screen.Insights -> "Insights"
     Screen.Decisions -> "Decisions & Actions"
+    Screen.Calendar -> "Outlook Calendar & Mail"
+    Screen.Timesheet -> "Time Tracking"
+    Screen.Automation -> "Automation Rules"
     is Screen.Person -> screen.name ?: "Unassigned"
 }
 
