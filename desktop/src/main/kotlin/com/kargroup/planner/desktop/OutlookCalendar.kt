@@ -15,7 +15,7 @@ data class CalEvent(
 
 data class FlaggedMail(val id: String, val subject: String, val from: String, val received: String, val preview: String, val due: String = "")
 
-data class OutlookSnapshot(val events: List<CalEvent>, val flagged: List<FlaggedMail>, val error: String? = null)
+data class OutlookSnapshot(val events: List<CalEvent>, val flagged: List<FlaggedMail>, val error: String? = null, val diag: String = "")
 
 /**
  * Reads your Outlook calendar and flagged e-mails through the classic Outlook app on this PC
@@ -89,17 +89,52 @@ try {
   ${'$'}cal = ${'$'}ns.GetDefaultFolder(9).Items
   ${'$'}cal.IncludeRecurrences = ${'$'}true
   ${'$'}cal.Sort('[Start]')
-  ${'$'}f = "[Start] < '" + ${'$'}to.ToString('MM/dd/yyyy hh:mm tt', ${'$'}ci) + "' AND [End] > '" + ${'$'}from.ToString('MM/dd/yyyy hh:mm tt', ${'$'}ci) + "'"
   ${'$'}events = @()
-  foreach (${'$'}e in ${'$'}cal.Restrict(${'$'}f)) {
-    if (${'$'}events.Count -ge 300) { break }
+  ${'$'}errCount = 0
+  ${'$'}errMsg = ''
+  ${'$'}used = ''
+  # Outlook reads the filter dates in this PC's regional format, so try several spellings until one returns meetings.
+  ${'$'}formats = @(
+    @{ n = 'regional'; a = ${'$'}from.ToString('g'); b = ${'$'}to.ToString('g') },
+    @{ n = 'dd/MM/yyyy'; a = ${'$'}from.ToString('dd/MM/yyyy HH:mm', ${'$'}ci); b = ${'$'}to.ToString('dd/MM/yyyy HH:mm', ${'$'}ci) },
+    @{ n = 'MM/dd/yyyy'; a = ${'$'}from.ToString('MM/dd/yyyy hh:mm tt', ${'$'}ci); b = ${'$'}to.ToString('MM/dd/yyyy hh:mm tt', ${'$'}ci) }
+  )
+  foreach (${'$'}fm in ${'$'}formats) {
+    ${'$'}events = @()
     try {
-      if (${'$'}e.Categories -like '*KAR Planner*') { continue }
-      ${'$'}events += @{ id = [string]${'$'}e.EntryID; subject = [string]${'$'}e.Subject; start = ${'$'}e.Start.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci)
-        end = ${'$'}e.End.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); location = [string]${'$'}e.Location; organizer = [string]${'$'}e.Organizer
-        attendees = ([string]${'$'}e.RequiredAttendees + '; ' + [string]${'$'}e.OptionalAttendees); allDay = [bool]${'$'}e.AllDayEvent }
-    } catch { }
+      ${'$'}f = "[Start] < '" + ${'$'}fm.b + "' AND [End] > '" + ${'$'}fm.a + "'"
+      foreach (${'$'}e in ${'$'}cal.Restrict(${'$'}f)) {
+        if (${'$'}events.Count -ge 300) { break }
+        try {
+          if (${'$'}e.Categories -like '*KAR Planner*') { continue }
+          ${'$'}events += @{ id = [string]${'$'}e.EntryID; subject = [string]${'$'}e.Subject; start = ${'$'}e.Start.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci)
+            end = ${'$'}e.End.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); location = [string]${'$'}e.Location; organizer = [string]${'$'}e.Organizer
+            attendees = ([string]${'$'}e.RequiredAttendees + '; ' + [string]${'$'}e.OptionalAttendees); allDay = [bool]${'$'}e.AllDayEvent }
+        } catch { ${'$'}errCount++; ${'$'}errMsg = ${'$'}_.Exception.Message }
+      }
+    } catch { ${'$'}errCount++; ${'$'}errMsg = ${'$'}_.Exception.Message }
+    if (${'$'}events.Count -gt 0) { ${'$'}used = ${'$'}fm.n; break }
   }
+  if (${'$'}events.Count -eq 0) {
+    # last resort: walk the sorted calendar and keep what falls in the window (no date filter involved)
+    ${'$'}n = 0
+    try {
+      foreach (${'$'}e in ${'$'}cal) {
+        ${'$'}n++; if (${'$'}n -gt 30000) { break }
+        try {
+          if (${'$'}e.Start -ge ${'$'}to) { break }
+          if (${'$'}e.End -le ${'$'}from) { continue }
+          if (${'$'}e.Categories -like '*KAR Planner*') { continue }
+          ${'$'}events += @{ id = [string]${'$'}e.EntryID; subject = [string]${'$'}e.Subject; start = ${'$'}e.Start.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci)
+            end = ${'$'}e.End.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); location = [string]${'$'}e.Location; organizer = [string]${'$'}e.Organizer
+            attendees = ([string]${'$'}e.RequiredAttendees + '; ' + [string]${'$'}e.OptionalAttendees); allDay = [bool]${'$'}e.AllDayEvent }
+        } catch { ${'$'}errCount++; ${'$'}errMsg = ${'$'}_.Exception.Message }
+        if (${'$'}events.Count -ge 300) { break }
+      }
+    } catch { ${'$'}errCount++; ${'$'}errMsg = ${'$'}_.Exception.Message }
+    if (${'$'}events.Count -gt 0) { ${'$'}used = 'walk' }
+  }
+  ${'$'}diag = 'Outlook calendar "' + ${'$'}ns.GetDefaultFolder(9).Name + '": ' + ${'$'}events.Count + ' meeting(s) found' + ${'$'}(if (${'$'}used) { ' (filter: ' + ${'$'}used + ')' } else { '' }) + ${'$'}(if (${'$'}errCount -gt 0) { '; ' + ${'$'}errCount + ' item(s) skipped: ' + ${'$'}errMsg } else { '' })
   ${'$'}mail = @()
   if (${'$'}r.mail) {
     ${'$'}inbox = ${'$'}ns.GetDefaultFolder(6).Items
@@ -113,7 +148,7 @@ try {
       } catch { }
     }
   }
-  Done @{ events = @(${'$'}events); mail = @(${'$'}mail) }
+  Done @{ events = @(${'$'}events); mail = @(${'$'}mail); diag = ${'$'}diag }
 } catch { Write-Output ('FATAL ' + ${'$'}_.Exception.Message); exit 3 }
 """.trimIndent()
 
@@ -202,7 +237,7 @@ object CalendarLogic {
             val m = ml.getJSONObject(i)
             FlaggedMail(m.optString("id"), m.optString("subject").ifBlank { "(no subject)" }, m.optString("from"), m.optString("received"), m.optString("preview").replace(Regex("\\s+"), " ").trim(), m.optString("due"))
         }
-        return OutlookSnapshot(events, mail)
+        return OutlookSnapshot(events, mail, null, o.optString("diag"))
     }
 
     /** Gaps of at least [minMinutes] between [workStart] and [workEnd] on [day], ignoring all-day events. */

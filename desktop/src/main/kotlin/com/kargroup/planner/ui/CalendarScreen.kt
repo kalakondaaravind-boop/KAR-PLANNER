@@ -63,7 +63,7 @@ fun CalendarScreen(
     var days by remember { mutableStateOf(14) }
     var tab by remember { mutableStateOf(0) }
     var inviteOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (snap == null) onRefresh() }
+    LaunchedEffect(Unit) { if (snap == null || System.currentTimeMillis() - lastSync > 120_000) onRefresh() }
     val s = snap
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +93,10 @@ fun CalendarScreen(
                     Text("This page needs Windows with the classic Outlook app installed and signed in. Close any open Outlook dialog and press Refresh.", style = MaterialTheme.typography.bodySmall, color = KarColors.Slate)
                 }
             }
-            tab == 0 -> CalendarList(s, tasks, days, onCreateMom, onCreateTask)
+            tab == 0 -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (s.diag.isNotBlank()) Text(s.diag, style = MaterialTheme.typography.labelSmall, color = KarColors.Slate)
+                CalendarList(s, tasks, days, onCreateMom, onCreateTask)
+            }
             else -> MailList(s.flagged, onCreateMailTasks)
         }
     }
