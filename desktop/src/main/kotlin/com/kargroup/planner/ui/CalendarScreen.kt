@@ -52,6 +52,7 @@ private val hm = DateTimeFormatter.ofPattern("HH:mm")
 fun CalendarScreen(
     tasks: List<TaskEntity>,
     onCreateMom: (CalEvent) -> Unit,
+    onCreateAllMoms: (List<CalEvent>) -> Unit,
     onCreateTask: (String, String?) -> Unit,
     onToast: (String) -> Unit,
 ) {
@@ -73,6 +74,8 @@ fun CalendarScreen(
                 Text("Outlook calendar & mail", style = MaterialTheme.typography.headlineSmall, color = KarColors.Navy)
                 Text("Meetings from your Outlook, your planner activities due each day, and free time.", style = MaterialTheme.typography.bodySmall, color = KarColors.Slate)
             }
+            OutlinedButton(onClick = { snap?.let { onCreateAllMoms(it.events.filter { e -> e.start.toLocalDate() <= Ist.today() }) } }, enabled = snap?.events?.isNotEmpty() == true) { Text("Add today's & past meetings to MoM") }
+            Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = { inviteOpen = true }) { Text("New meeting invite") }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = { reload++ }) { Text("Refresh") }

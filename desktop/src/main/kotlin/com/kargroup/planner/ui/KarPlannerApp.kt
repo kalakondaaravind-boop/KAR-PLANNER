@@ -488,6 +488,7 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
                     Screen.Calendar -> CalendarScreen(
                         tasks = tasks,
                         onCreateMom = { ev -> vm.meetingFromEvent(ev) { saved -> meetingEditor = MeetingEditorRequest(saved) } },
+                        onCreateAllMoms = { vm.meetingsFromEvents(it) },
                         onCreateTask = { text, due -> vm.createTask(text, due) },
                         onToast = { vm.toast(it) },
                     )

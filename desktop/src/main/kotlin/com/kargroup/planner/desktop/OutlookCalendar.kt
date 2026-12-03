@@ -60,7 +60,7 @@ try {
     try {
       ${'$'}events += @{ id = [string]${'$'}e.EntryID; subject = [string]${'$'}e.Subject; start = ${'$'}e.Start.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci)
         end = ${'$'}e.End.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); location = [string]${'$'}e.Location; organizer = [string]${'$'}e.Organizer
-        attendees = [string]${'$'}e.RequiredAttendees; allDay = [bool]${'$'}e.AllDayEvent }
+        attendees = ([string]${'$'}e.RequiredAttendees + '; ' + [string]${'$'}e.OptionalAttendees); allDay = [bool]${'$'}e.AllDayEvent }
     } catch { }
   }
   ${'$'}mail = @()

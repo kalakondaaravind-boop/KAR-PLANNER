@@ -444,12 +444,30 @@ class MainViewModel(private val karApp: DesktopApp) {
         val minutes = java.time.Duration.between(ev.start, ev.end).toMinutes().toInt().coerceIn(5, 600)
         val m = existing ?: MeetingMinuteEntity(
             title = ev.subject, meetingDate = date, meetingTime = "%02d:%02d".format(ev.start.hour, ev.start.minute),
-            durationMinutes = minutes, attendees = ev.attendees.map { it.substringBefore('<').trim() }.filter { it.isNotBlank() },
+            durationMinutes = minutes, attendees = (listOf(ev.organizer) + ev.attendees).map { it.substringBefore('<').trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() },
             agenda = ev.location.takeIf { it.isNotBlank() }?.let { "Location: $it" } ?: "",
         )
         if (existing == null) repo.saveMeeting(m)
         toast(if (existing == null) "Minutes created from the Outlook meeting" else "Opened the existing minutes")
         onSaved(m)
+    }
+
+    /** Creates minutes (title, date, start time, participants) for every listed meeting that has none yet. */
+    fun meetingsFromEvents(events: List<com.kargroup.planner.desktop.CalEvent>) = viewModelScope.launch {
+        var made = 0
+        events.filter { !it.allDay }.forEach { ev ->
+            val date = ev.start.toLocalDate().toString()
+            if (meetings.value.none { it.title.equals(ev.subject, true) && it.meetingDate == date }) {
+                repo.saveMeeting(MeetingMinuteEntity(
+                    title = ev.subject, meetingDate = date, meetingTime = "%02d:%02d".format(ev.start.hour, ev.start.minute),
+                    durationMinutes = java.time.Duration.between(ev.start, ev.end).toMinutes().toInt().coerceIn(5, 600),
+                    attendees = (listOf(ev.organizer) + ev.attendees).map { it.substringBefore('<').trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() },
+                    agenda = ev.location.takeIf { it.isNotBlank() }?.let { "Location: $it" } ?: "",
+                ))
+                made++
+            }
+        }
+        toast(if (made == 0) "Minutes already exist for these meetings" else "$made meeting(s) added to Minutes of Meeting")
     }
 
     fun createTask(text: String, dueDate: String?) = viewModelScope.launch {
