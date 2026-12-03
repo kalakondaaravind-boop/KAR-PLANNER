@@ -166,7 +166,6 @@ private fun HeaderRow(cols: List<Pair<String, Float>>) {
 }
 
 @Composable
-@Composable
 private fun androidx.compose.foundation.layout.RowScope.Cell(text: String, weight: Float, color: Color = KarColors.Ink, bold: Boolean = false) {
     Text(text, Modifier.weight(weight), style = MaterialTheme.typography.labelLarge, color = color, textAlign = TextAlign.Center, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
 }
