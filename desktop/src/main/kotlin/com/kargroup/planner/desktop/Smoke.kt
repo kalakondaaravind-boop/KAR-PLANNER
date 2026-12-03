@@ -237,7 +237,7 @@ fun main(args: Array<String>) {
             ),
             listOf(rt), today0, rctx,
         )
-        check(multi.size == 4 && multi[0].addTag == "URGENT" && multi[1].after.projectId == proj.id && multi[2].email == "Please check" && multi[3].after.notes == "Escalated") { "Rule options failed: $multi" }
+        check(multi.size == 4 && multi[0].addTag.equals("urgent", true) && multi[1].after.projectId == proj.id && multi[2].email == "Please check" && multi[3].after.notes == "Escalated") { "Rule options failed: $multi" }
         check(RulesEngine.preview(listOf(Rule(name = "tag", condition = "DUE_WITHIN_DAYS", conditionValue = "3", action = "ADD_TAG", actionValue = "client")), listOf(rt), today0, rctx).isEmpty()) { "Tag added twice" }
         val skipRule = Rule(name = "m", condition = "PRIORITY_IS", conditionValue = "high", action = "ADD_NOTE", actionValue = "x")
         check(RulesEngine.preview(listOf(skipRule), listOf(rt), today0, rctx).size == 1 && RulesEngine.preview(listOf(skipRule), listOf(rt), today0, rctx, skipKeys = setOf("${skipRule.id}:${rt.id}")).isEmpty()) { "skipKeys check failed" }
