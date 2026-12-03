@@ -790,6 +790,8 @@ fun screenTitle(screen: Screen, projects: Map<String, ProjectEntity>, contexts: 
     Screen.Table -> "Table"
     Screen.Templates -> "Templates"
     Screen.Tracker -> "Special Projects"
+    Screen.Insights -> "Insights"
+    Screen.Decisions -> "Decisions & actions"
     Screen.Commercials -> "Commercials Tracker"
     is Screen.Person -> screen.name ?: "Unassigned"
 }

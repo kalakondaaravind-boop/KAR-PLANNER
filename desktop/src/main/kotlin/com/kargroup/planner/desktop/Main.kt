@@ -61,6 +61,9 @@ private fun shortcut(e: KeyEvent): DesktopCommand? {
         Key.E -> DesktopCommand.Go(Screen.Emails)
         Key.T -> DesktopCommand.Go(Screen.Tracker)
         Key.B -> DesktopCommand.Go(Screen.Commercials)
+        Key.I -> DesktopCommand.Go(Screen.Insights)
+        Key.J -> DesktopCommand.Go(Screen.Decisions)
+        Key.L -> DesktopCommand.PasteList
         Key.D -> DesktopCommand.ToggleDark
         Key.R -> DesktopCommand.Reminders
         Key.One -> DesktopCommand.Go(Screen.Dashboard)

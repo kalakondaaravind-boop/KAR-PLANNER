@@ -8,7 +8,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
 import com.kargroup.planner.data.MeetingActionItem
 import com.kargroup.planner.data.MeetingMinuteEntity
+import com.kargroup.planner.data.MomDocExport
 import com.kargroup.planner.data.MomDocImport
+import com.kargroup.planner.data.QuickParse
 import com.kargroup.planner.data.PersonEntity
 import com.kargroup.planner.data.Priority
 import com.kargroup.planner.data.ProjectEntity
@@ -177,7 +179,23 @@ fun main(args: Array<String>) {
                     mom.actionItems.joinToString("\n") { "${it.assignee} | ${it.dueDate} | ${it.description}" },
             )
             println("SMOKE: MoM import ${mom.actionItems.size} actions")
+            // Export to Word and read it back: nothing may be lost, and re-importing must not duplicate
+            val exported = File(out, "mom-export.docx")
+            exported.outputStream().use { MomDocExport.write(mom, it) }
+            val back = exported.inputStream().use { MomDocImport.parse(it) }
+            val reimport = MomDocImport.toMeeting(back, listOf(mom), today)
+            check(back.actions.size == 13 && back.decisions.size == 7) { "MoM export: content lost on round trip" }
+            check(reimport.id == mom.id && reimport.actionItems.size == 13) { "MoM export: re-import must update, not duplicate" }
+            println("SMOKE: MoM export ${exported.length()} bytes")
         }
+    }
+    // Quick-add parser and Insights calculations on the sample data
+    run {
+        val q = QuickParse.parse("Send Airtel deck @Falguni by Friday !high", Ist.today())
+        check(q != null && q.assignee == "FALGUNI" && q.priority == "high" && q.dueDate != null) { "QuickParse failed: $q" }
+        val ins = app.database.snapshot().let { InsightsCalc.compute(it.tasks, it.meetings) }
+        check(ins.forecastWeeks.size == 4 && ins.ageBuckets.size == 4) { "Insights: unexpected shape" }
+        println("SMOKE: insights owners=${ins.owners.size} forecastRows=${ins.forecast.size} openActions=${ins.openActions.size}")
     }
     var vm: MainViewModel? = null
     SwingUtilities.invokeAndWait { vm = MainViewModel(app).also { it.reminderPopupShown = true } }
@@ -191,6 +209,8 @@ fun main(args: Array<String>) {
         "screen-4-by-person" to Screen.Person("PRIYA SHARMA"),
         "screen-5-meetings" to Screen.Meetings,
         "screen-6-dashboard" to Screen.Dashboard,
+        "screen-6a-insights" to Screen.Insights,
+        "screen-6b-decisions" to Screen.Decisions,
         "screen-7-board" to Screen.Board,
         "screen-8-table" to Screen.Table,
         "screen-9-templates" to Screen.Templates,

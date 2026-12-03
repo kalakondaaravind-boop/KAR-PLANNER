@@ -29,6 +29,8 @@ val sharedSources = listOf(
     "com/kargroup/planner/data/Entities.kt",
     "com/kargroup/planner/data/KarRepository.kt",
     "com/kargroup/planner/data/MomDocImport.kt",
+    "com/kargroup/planner/data/MomDocExport.kt",
+    "com/kargroup/planner/data/QuickParse.kt",
     "com/kargroup/planner/data/Settings.kt",
     "com/kargroup/planner/util/IstTime.kt",
     "com/kargroup/planner/util/Recurrence.kt",

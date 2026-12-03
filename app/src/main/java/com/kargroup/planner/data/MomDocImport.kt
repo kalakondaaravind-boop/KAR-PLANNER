@@ -13,7 +13,7 @@ import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
 /** One row of the "Action Tracker" table in an imported Word document. */
-data class ParsedAction(val owner: String, val action: String, val timeline: String)
+data class ParsedAction(val owner: String, val action: String, val timeline: String, val done: Boolean = false)
 
 /** What was read from a "Discussion Points" Word document. */
 data class ParsedMom(
@@ -174,7 +174,22 @@ object MomDocImport {
 
             if (el.nodeName == "w:tbl") {
                 val rows = tableRows(el)
-                readActionTable(rows, section == Section.ACTIONS)?.let { actions.addAll(it) }
+                val found = readActionTable(rows, section == Section.ACTIONS)
+                if (found != null) {
+                    actions.addAll(found)
+                } else {
+                    // A "Particulars" table: Meeting / Date / Time / Attendees in two columns.
+                    rows.forEach { r ->
+                        val key = r.getOrNull(0).orEmpty().lowercase().trim().trimEnd(':').trim()
+                        val v = r.getOrNull(1).orEmpty().lines().map { clean(it) }.filter { it.isNotEmpty() }.joinToString(", ")
+                        if (v.isNotEmpty()) when (key) {
+                            "meeting", "title", "subject", "meeting title" -> title = v
+                            "date", "meeting date" -> date = parseDate(v, null)?.toString() ?: date
+                            "time", "meeting time" -> time = parseTime(v) ?: time
+                            "attendees", "participants" -> attendees.addAll(splitNames(v))
+                        }
+                    }
+                }
                 continue
             }
             if (el.nodeName != "w:p") continue
@@ -284,11 +299,14 @@ object MomDocImport {
         val ti = if (hasHeader) timeline else 2
         return rows.drop(if (hasHeader) 1 else 0).mapNotNull { r ->
             val a = joinLines(r.getOrNull(ai).orEmpty())
+            val rawTimeline = joinLines(r.getOrNull(ti).orEmpty())
+            val done = Regex("\\s*✓\\s*done\\s*$", RegexOption.IGNORE_CASE).containsMatchIn(rawTimeline)
             if (a.isBlank()) null
             else ParsedAction(
                 owner = clean(r.getOrNull(oi).orEmpty()).let { if (it in DASHES) "" else it },
                 action = a,
-                timeline = joinLines(r.getOrNull(ti).orEmpty()).let { if (it in DASHES) "" else it },
+                timeline = rawTimeline.replace(Regex("\\s*✓\\s*done\\s*$", RegexOption.IGNORE_CASE), "").trim().let { if (it in DASHES) "" else it },
+                done = done,
             )
         }
     }
@@ -320,7 +338,7 @@ object MomDocImport {
         val incoming = parsed.actions.map { a ->
             val due = resolveTimeline(a.timeline, date)
             val note = if (a.timeline.isNotBlank() && due == null) " (Timeline: ${a.timeline})" else ""
-            MeetingActionItem(description = a.action + note, assignee = a.owner, dueDate = due?.toString())
+            MeetingActionItem(description = a.action + note, assignee = a.owner, dueDate = due?.toString(), completed = a.done)
         }
         val merged = ArrayList<MeetingActionItem>()
         val oldItems = old?.actionItems.orEmpty()
@@ -329,7 +347,7 @@ object MomDocImport {
             val match = oldItems.firstOrNull { it.id !in used && norm(it.description) == norm(item.description) && norm(it.assignee) == norm(item.assignee) }
             if (match != null) {
                 used.add(match.id)
-                merged.add(item.copy(id = match.id, completed = match.completed, dueDate = item.dueDate ?: match.dueDate))
+                merged.add(item.copy(id = match.id, completed = match.completed || item.completed, dueDate = item.dueDate ?: match.dueDate))
             } else merged.add(item)
         }
         merged.addAll(oldItems.filter { it.id !in used })

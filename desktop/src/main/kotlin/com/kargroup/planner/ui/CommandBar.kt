@@ -79,6 +79,7 @@ sealed interface DesktopCommand {
     data object TextBigger : DesktopCommand
     data object TextSmaller : DesktopCommand
     data object TextReset : DesktopCommand
+    data object PasteList : DesktopCommand
     data class Go(val screen: Screen) : DesktopCommand
     data class OpenTask(val task: TaskEntity) : DesktopCommand
     data class OpenMeeting(val meeting: MeetingMinuteEntity) : DesktopCommand
@@ -106,6 +107,9 @@ val DesktopShortcuts = listOf(
     "Ctrl + 0" to "Normal text size",
     "Ctrl + T" to "Special projects",
     "Ctrl + B" to "Commercials tracker",
+    "Ctrl + I" to "Insights",
+    "Ctrl + J" to "Decisions & actions",
+    "Ctrl + L" to "Paste a list as activities",
     "Ctrl + 1" to "Dashboard",
     "Ctrl + 2" to "Scheduler",
     "Ctrl + 3" to "Board",
@@ -126,6 +130,8 @@ private val GoTargets = listOf(
     Triple("Table", Screen.Table, "Ctrl+4"),
     Triple("Special projects (Gantt)", Screen.Tracker, "Ctrl+T"),
     Triple("Commercials tracker", Screen.Commercials, "Ctrl+B"),
+    Triple("Insights (scorecard, ageing, forecast)", Screen.Insights, "Ctrl+I"),
+    Triple("Decisions & open actions", Screen.Decisions, "Ctrl+J"),
     Triple("Today", Screen.Today, "Ctrl+5"),
     Triple("By person", Screen.People, "Ctrl+6"),
     Triple("Minutes of meeting", Screen.Meetings, "Ctrl+7"),
@@ -163,6 +169,7 @@ fun CommandBar(
         val actions = listOf(
             PaletteItem("New activity", "Ctrl+N", Icons.Outlined.Bolt, DesktopCommand.NewActivity),
             PaletteItem("New meeting (MoM)", "Ctrl+M", Icons.Outlined.Groups, DesktopCommand.NewMeeting),
+            PaletteItem("Paste a list as activities", "Ctrl+L", Icons.Outlined.Bolt, DesktopCommand.PasteList),
             PaletteItem("Prepare e-mails now", "Digest, reminders", Icons.Outlined.ArrowForward, DesktopCommand.PrepareEmails),
             PaletteItem("Switch light / dark theme", "Ctrl+D", Icons.Outlined.ArrowForward, DesktopCommand.ToggleDark),
             PaletteItem("Show reminders", "Ctrl+R", Icons.Outlined.ArrowForward, DesktopCommand.Reminders),

@@ -396,6 +396,41 @@ class MainViewModel(private val karApp: DesktopApp) {
         onSaved(meeting)
     }
 
+    /** Saves the minutes as a Word file and opens it. */
+    fun exportMomWord(meeting: MeetingMinuteEntity, file: java.io.File) = viewModelScope.launch {
+        val target = if (file.name.endsWith(".docx", ignoreCase = true)) file else java.io.File(file.parentFile, file.name + ".docx")
+        val ok = runCatching {
+            withContext(Dispatchers.IO) { target.outputStream().use { com.kargroup.planner.data.MomDocExport.write(meeting, it) } }
+        }
+        if (ok.isSuccess) {
+            toast("Minutes saved as ${target.name}")
+            runCatching { java.awt.Desktop.getDesktop().open(target) }
+        } else toast("Couldn't save the Word file: ${ok.exceptionOrNull()?.message ?: "unknown error"}")
+    }
+
+    /** Writes plain text (for example a CSV) to a file chosen by the user. */
+    fun saveTextFile(file: java.io.File, text: String) = viewModelScope.launch {
+        val ok = runCatching { withContext(Dispatchers.IO) { file.writeText("\uFEFF" + text, Charsets.UTF_8) } }
+        toast(if (ok.isSuccess) "Saved ${file.name}" else "Couldn't save the file")
+    }
+
+    /** Creates one activity per parsed line (see QuickParse). */
+    fun createFromQuickItems(items: List<com.kargroup.planner.data.QuickItem>) = viewModelScope.launch {
+        val base = System.currentTimeMillis()
+        items.forEachIndexed { i, q ->
+            repo.saveTask(
+                TaskEntity(
+                    text = q.text,
+                    assignee = q.assignee,
+                    priority = q.priority,
+                    dueDate = q.dueDate,
+                    createdAt = base + i,
+                ),
+            )
+        }
+        toast("${items.size} activit${if (items.size == 1) "y" else "ies"} created")
+    }
+
     fun deleteMeeting(meeting: MeetingMinuteEntity) = viewModelScope.launch {
         repo.deleteMeeting(meeting.id)
         toast("Meeting deleted")

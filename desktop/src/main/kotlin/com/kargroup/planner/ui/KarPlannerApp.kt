@@ -180,6 +180,7 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
     var contextDialog by remember { mutableStateOf<ContextTagEntity?>(null) }
     var showContextDialog by remember { mutableStateOf(false) }
     var meetingEditor by remember { mutableStateOf<MeetingEditorRequest?>(null) }
+    var showPasteList by remember { mutableStateOf(false) }
     var showReminders by remember { mutableStateOf(false) }
     var bannerHidden by remember { mutableStateOf(false) }
     var showDeleteAll by remember { mutableStateOf(false) }
@@ -294,7 +295,8 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
             floatingActionButton = {
                 if (!wide && screen != Screen.Meetings && screen != Screen.Projects && screen != Screen.Journal && screen != Screen.People &&
                     screen != Screen.Reports && screen != Screen.Search && screen != Screen.Settings && screen != Screen.Emails &&
-                    screen != Screen.Dashboard && screen != Screen.Board && screen != Screen.Table && screen != Screen.Templates && screen != Screen.Tracker && screen != Screen.Commercials
+                    screen != Screen.Dashboard && screen != Screen.Board && screen != Screen.Table && screen != Screen.Templates && screen != Screen.Tracker && screen != Screen.Commercials &&
+                    screen != Screen.Insights && screen != Screen.Decisions
                 ) {
                     ExtendedFloatingActionButton(
                         onClick = openAddActivity,
@@ -469,6 +471,19 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
                         store = app.plans, persons = persons, settings = settings, onMessage = { vm.toast(it) },
                     )
                     Screen.Commercials -> CommercialsScreen(store = app.commercials, onMessage = { vm.toast(it) })
+                    Screen.Insights -> InsightsScreen(
+                        tasks = tasks,
+                        meetings = meetings,
+                        onOpenPerson = { vm.navigate(Screen.Person(it)) },
+                        onNavigate = { vm.navigate(it) },
+                        onExportCsv = { csv ->
+                            FileDialogs.save("Save scorecard for Excel", "KAR-Planner-scorecard-${Ist.todayStr()}.csv")?.let { vm.saveTextFile(it, csv) }
+                        },
+                    )
+                    Screen.Decisions -> DecisionsScreen(
+                        meetings = meetings,
+                        onOpenMeeting = { meetingEditor = MeetingEditorRequest(it) },
+                    )
                     Screen.Templates -> TemplatesScreen(
                         activities = activityTemplates,
                         meetings = meetingTemplates,
@@ -749,6 +764,9 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
             onDismiss = { meetingEditor = null },
             onSave = { vm.saveMeeting(it); meetingEditor = null },
             onDelete = { vm.deleteMeeting(it); meetingEditor = null },
+            onExportWord = { m ->
+                FileDialogs.save("Save minutes as a Word document", com.kargroup.planner.data.MomDocExport.fileName(m))?.let { vm.exportMomWord(m, it) }
+            },
         )
     }
 
@@ -764,12 +782,20 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
         )
     }
 
+    if (showPasteList) {
+        PasteListDialog(
+            onDismiss = { showPasteList = false },
+            onCreate = { items -> showPasteList = false; vm.createFromQuickItems(items) },
+        )
+    }
+
     // ------------------------------------------------- shortcuts & command bar
     LaunchedEffect(Unit) {
         vm.commands.collect { c ->
             when (c) {
                 DesktopCommand.NewActivity -> openAddActivity()
                 DesktopCommand.NewMeeting -> meetingEditor = MeetingEditorRequest(null)
+                DesktopCommand.PasteList -> showPasteList = true
                 DesktopCommand.OpenPalette -> showPalette = true
                 DesktopCommand.Shortcuts -> showShortcuts = true
                 DesktopCommand.Reminders -> showReminders = true
@@ -915,6 +941,8 @@ fun screenTitle(screen: Screen, projects: Map<String, ProjectEntity>, contexts: 
     Screen.Templates -> "Templates & Tags"
     Screen.Tracker -> "Special Projects"
     Screen.Commercials -> "Commercials Tracker"
+    Screen.Insights -> "Insights"
+    Screen.Decisions -> "Decisions & Actions"
     is Screen.Person -> screen.name ?: "Unassigned"
 }
 

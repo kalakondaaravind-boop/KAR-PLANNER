@@ -40,3 +40,12 @@ app/src/main/java/com/kargroup/planner/
   util/        IST time helpers, recurrence engine
   ui/          Compose screens, dialogs, adaptive shell, theme, logo, 3D components
 ```
+
+### Windows app: added in this release
+
+| Area | What it does |
+|---|---|
+| Export MoM to Word | **Export Word** in the MoM editor saves a formatted .docx (particulars table, Discussion Points, Key Decisions, colour-banded Action Tracker) and opens it. The file can be imported again without duplicating the MoM. |
+| Insights (Ctrl+I) | Owner scorecard (open, overdue, due in 7 days, done in 30 days, on-time %, average days to close), overdue and open-for ageing, a four-week forecast heat-map per person, a data-health checklist, and CSV export. |
+| Decisions & actions (Ctrl+J) | Every key decision and every open MoM action in one searchable list, with ageing. |
+| Paste a list (Ctrl+L) | Paste lines from Word, Excel or e-mail. `@Owner`, a trailing date ("by Friday", "16 Dec", "end of next week") and `!high` / `!vh` / `!med` are understood, with a preview before creating. |

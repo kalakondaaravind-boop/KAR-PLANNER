@@ -192,6 +192,8 @@ fun MeetingEditorDialog(
     onDismiss: () -> Unit,
     onSave: (MeetingMinuteEntity) -> Unit,
     onDelete: (MeetingMinuteEntity) -> Unit,
+    /** Shows an "Export to Word" button that saves the minutes as a .docx file. */
+    onExportWord: ((MeetingMinuteEntity) -> Unit)? = null,
 ) {
     val nowIst = Ist.now()
     var title by remember { mutableStateOf(existing?.title ?: "") }
@@ -258,6 +260,11 @@ fun MeetingEditorDialog(
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
                     )
+                    if (onExportWord != null && title.isNotBlank()) {
+                        androidx.compose.material3.TextButton(onClick = { onExportWord(buildMeeting()) }) {
+                            Text("Export Word", color = Color.White)
+                        }
+                    }
                     if (existing != null) {
                         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Delete", tint = Color(0xFFFCA5A5)) }
                     }

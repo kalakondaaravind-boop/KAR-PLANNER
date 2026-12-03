@@ -28,6 +28,9 @@ sealed interface Screen {
     data object Tracker : Screen
     /** Desktop only: commercials tracker (table with custom columns). */
     data object Commercials : Screen
+    /** Desktop only: management insights, and the decision / open-action log across meetings. */
+    data object Insights : Screen
+    data object Decisions : Screen
     /** Review page for one person; [name] is null for "Unassigned". */
     data class Person(val name: String?) : Screen
     data class Project(val id: String) : Screen
