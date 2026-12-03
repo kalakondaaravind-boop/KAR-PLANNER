@@ -39,8 +39,6 @@ import com.kargroup.planner.ui.components.OutlinedTextField
 import com.kargroup.planner.ui.components.Text
 import com.kargroup.planner.ui.theme.KarColors
 import com.kargroup.planner.util.Ist
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -51,6 +49,10 @@ private val hm = DateTimeFormatter.ofPattern("HH:mm")
 /** Your Outlook calendar and flagged e-mails next to your activities. Read from the Outlook app on this PC. */
 @Composable
 fun CalendarScreen(
+    snap: OutlookSnapshot?,
+    loading: Boolean,
+    lastSync: Long,
+    onRefresh: () -> Unit,
     tasks: List<TaskEntity>,
     onCreateMom: (CalEvent) -> Unit,
     onCreateAllMoms: (List<CalEvent>) -> Unit,
@@ -59,28 +61,21 @@ fun CalendarScreen(
     onToast: (String) -> Unit,
 ) {
     var days by remember { mutableStateOf(14) }
-    var snap by remember { mutableStateOf<OutlookSnapshot?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var reload by remember { mutableStateOf(0) }
     var tab by remember { mutableStateOf(0) }
     var inviteOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(days, reload) {
-        loading = true
-        snap = withContext(Dispatchers.IO) { OutlookCalendar.fetch(days, withMail = true) }
-        loading = false
-    }
+    LaunchedEffect(Unit) { if (snap == null) onRefresh() }
     val s = snap
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Outlook calendar & mail", style = MaterialTheme.typography.headlineSmall, color = KarColors.Navy)
-                Text("Meetings from your Outlook, your planner activities due each day, and free time.", style = MaterialTheme.typography.bodySmall, color = KarColors.Slate)
+                Text("Meetings from your Outlook, activities due each day and free time." + (if (lastSync > 0) "  Last read ${java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(lastSync), java.time.ZoneId.systemDefault()).format(hm)}; read again automatically while Outlook is open." else ""), style = MaterialTheme.typography.bodySmall, color = KarColors.Slate)
             }
             OutlinedButton(onClick = { snap?.let { onCreateAllMoms(it.events.filter { e -> e.start.toLocalDate() <= Ist.today() }) } }, enabled = snap?.events?.isNotEmpty() == true) { Text("Add today's & past meetings to MoM") }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = { inviteOpen = true }) { Text("New meeting invite") }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { reload++ }) { Text("Refresh") }
+            OutlinedButton(onClick = onRefresh) { Text("Refresh now") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Pill("Calendar", tab == 0) { tab = 0 }
@@ -90,8 +85,7 @@ fun CalendarScreen(
             listOf(7, 14, 30).forEach { d -> Pill("$d days", days == d) { days = d }; Spacer(Modifier.width(6.dp)) }
         }
         when {
-            loading -> Text("Reading your Outlook…", color = KarColors.Slate)
-            s == null -> Unit
+            s == null -> if (loading) Text("Reading your Outlook…", color = KarColors.Slate)
             s.error != null -> DepthCard(Modifier.fillMaxWidth(), elevation = 2.dp) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Outlook is not available", style = MaterialTheme.typography.titleSmall, color = KarColors.Red)

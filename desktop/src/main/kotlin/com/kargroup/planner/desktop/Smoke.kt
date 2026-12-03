@@ -205,6 +205,42 @@ fun main(args: Array<String>) {
         check(changes.size == 1 && changes[0].after.priority == "very_high") { "Rules engine failed: $changes" }
         check(RulesEngine.preview(listOf(Rule(name = "x", condition = "OVERDUE_DAYS", conditionValue = "30", action = "SET_PRIORITY", actionValue = "high")), listOf(ruleTask), java.time.LocalDate.of(2026, 12, 3)).isEmpty()) { "Rule matched too early" }
         check(TimeCalc.hm(125) == "2 h 05 min" && TimeCalc.csv(listOf(TimeEntry(label = "A, B", start = 0, end = 120_000)), java.time.ZoneId.of("UTC")).contains("\"A, B\"")) { "Time calc failed" }
+        // workflows: stage 1 -> 2 -> done, and send back
+        val wfDef = WfDef(name = "Review", stages = WorkflowEngine.parseStages("Prepare | Asha | 2\nReview | Ravi | 1"))
+        check(wfDef.stages.size == 2 && wfDef.stages[1].owner == "Ravi" && wfDef.stages[1].days == 1) { "Stage parsing failed" }
+        val today0 = java.time.LocalDate.of(2026, 12, 3)
+        val st0 = WorkflowEngine.start(wfDef, "Airtel invoice", today0)
+        check(st0.newTask!!.assignee == "ASHA" && st0.newTask!!.dueDate == "2026-12-05") { "Workflow start wrong: ${st0.newTask}" }
+        check(WorkflowEngine.step(st0.run, wfDef, listOf(st0.newTask!!), today0) == null) { "Workflow moved before the activity was done" }
+        val st1 = WorkflowEngine.step(st0.run, wfDef, listOf(st0.newTask!!.copy(done = true)), today0)!!
+        check(st1.run.stageIndex == 1 && st1.newTask!!.assignee == "RAVI" && st1.run.status == "ACTIVE") { "Workflow did not advance: $st1" }
+        val back = WorkflowEngine.sendBack(st1.run, wfDef, today0)!!
+        check(back.run.stageIndex == 0 && back.deleteTaskId == st1.newTask!!.id) { "Send back failed" }
+        val st2 = WorkflowEngine.step(st1.run, wfDef, listOf(st1.newTask!!.copy(done = true)), today0)!!
+        check(st2.run.status == "DONE" && st2.newTask == null) { "Workflow did not finish" }
+        check(WorkflowEngine.step(st1.run, wfDef, emptyList(), today0)!!.run.status == "CANCELLED") { "Deleted stage activity not detected" }
+        // more rule options
+        val proj = com.kargroup.planner.data.ProjectEntity(name = "AIRTEL")
+        val rt = com.kargroup.planner.data.TaskEntity(text = "SEND INVOICE", dueDate = "2026-12-05", priority = "high", assignee = "ASHA")
+        val rctx = RuleContext(tags = mapOf(rt.id to setOf("CLIENT")), projects = listOf(proj), fields = mapOf(rt.id to mapOf("client" to "airtel")))
+        val multi = RulesEngine.preview(
+            listOf(
+                Rule(name = "tag", condition = "DUE_WITHIN_DAYS", conditionValue = "3", action = "ADD_TAG", actionValue = "urgent"),
+                Rule(name = "move", condition = "HAS_TAG", conditionValue = "client", action = "MOVE_TO_PROJECT", actionValue = "Airtel"),
+                Rule(name = "mail", condition = "FIELD_EQUALS", conditionValue = "Client=Airtel", action = "SEND_EMAIL", actionValue = "Please check"),
+                Rule(name = "pri", condition = "PRIORITY_IS", conditionValue = "high", action = "ADD_NOTE", actionValue = "Escalated"),
+            ),
+            listOf(rt), today0, rctx,
+        )
+        check(multi.size == 4 && multi[0].addTag == "URGENT" && multi[1].after.projectId == proj.id && multi[2].email == "Please check" && multi[3].after.notes == "Escalated") { "Rule options failed: $multi" }
+        check(RulesEngine.preview(listOf(Rule(name = "tag", condition = "DUE_WITHIN_DAYS", conditionValue = "3", action = "ADD_TAG", actionValue = "client")), listOf(rt), today0, rctx).isEmpty()) { "Tag added twice" }
+        val skipRule = Rule(name = "m", condition = "PRIORITY_IS", conditionValue = "high", action = "ADD_NOTE", actionValue = "x")
+        check(RulesEngine.preview(listOf(skipRule), listOf(rt), today0, rctx).size == 1 && RulesEngine.preview(listOf(skipRule), listOf(rt), today0, rctx, skipKeys = setOf("${skipRule.id}:${rt.id}")).isEmpty()) { "skipKeys check failed" }
+        val fsCsv = FieldStore(java.io.File(AppDirs.tempDir, "smoke-fields.json")).also {
+            val d = FieldDef(name = "Client"); it.upsert(d); it.set(rt.id, d.id, "Airtel, North")
+        }.csv(listOf(rt))
+        check(fsCsv.lines()[0] == "\"Activity\",\"Owner\",\"Due\",\"Done\",\"Client\"" && fsCsv.contains("\"Airtel, North\"")) { "Custom field CSV wrong: $fsCsv" }
+        check(TimeCalc.csv(listOf(TimeEntry(label = "A", start = 0, end = 3_600_000)), java.time.ZoneId.of("UTC"), 500.0).contains(",60,500.00")) { "Time amount wrong" }
         println("SMOKE: insights owners=${ins.owners.size} forecastRows=${ins.forecast.size} openActions=${ins.openActions.size}")
     }
     var vm: MainViewModel? = null
@@ -224,6 +260,7 @@ fun main(args: Array<String>) {
         "screen-6c-calendar" to Screen.Calendar,
         "screen-6d-timesheet" to Screen.Timesheet,
         "screen-6e-automation" to Screen.Automation,
+        "screen-6f-automation-fields" to Screen.Automation,
         "screen-7-board" to Screen.Board,
         "screen-8-table" to Screen.Table,
         "screen-9-templates" to Screen.Templates,

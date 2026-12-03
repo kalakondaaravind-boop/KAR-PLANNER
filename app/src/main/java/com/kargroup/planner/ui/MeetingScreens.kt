@@ -194,6 +194,8 @@ fun MeetingEditorDialog(
     onDelete: (MeetingMinuteEntity) -> Unit,
     /** Shows an "Export to Word" button that saves the minutes as a .docx file. */
     onExportWord: ((MeetingMinuteEntity) -> Unit)? = null,
+    /** Desktop: opens the minutes as an Outlook invite to the participants. */
+    onSendInvite: ((MeetingMinuteEntity) -> Unit)? = null,
 ) {
     val nowIst = Ist.now()
     var title by remember { mutableStateOf(existing?.title ?: "") }
@@ -263,6 +265,11 @@ fun MeetingEditorDialog(
                     if (onExportWord != null && title.isNotBlank()) {
                         androidx.compose.material3.TextButton(onClick = { onExportWord(buildMeeting()) }) {
                             Text("Export Word", color = Color.White)
+                        }
+                    }
+                    if (onSendInvite != null && title.isNotBlank()) {
+                        androidx.compose.material3.TextButton(onClick = { onSendInvite(buildMeeting()) }) {
+                            Text("Send via Outlook", color = Color.White)
                         }
                     }
                     if (existing != null) {

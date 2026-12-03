@@ -27,13 +27,17 @@ object OutlookCalendar {
     private val script = """
 param([string]${'$'}Req, [string]${'$'}Out)
 ${'$'}ErrorActionPreference = 'Stop'
-function Done(${'$'}o) { [IO.File]::WriteAllText(${'$'}Out, (${'$'}o | ConvertTo-Json -Depth 5 -Compress), (New-Object Text.UTF8Encoding(${'$'}false))); Write-Output 'DONE' }
+function Done(${'$'}o) { [IO.File]::WriteAllText(${'$'}Out, (${'$'}o | ConvertTo-Json -Depth 6 -Compress), (New-Object Text.UTF8Encoding(${'$'}false))); Write-Output 'DONE' }
+try { ${'$'}r = Get-Content -Raw -Encoding UTF8 -LiteralPath ${'$'}Req | ConvertFrom-Json }
+catch { Write-Output ('FATAL Could not read the request: ' + ${'$'}_.Exception.Message); exit 2 }
 try {
   try { ${'$'}ol = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') }
-  catch { ${'$'}ol = New-Object -ComObject Outlook.Application }
+  catch {
+    if (${'$'}r.passive) { Write-Output 'FATAL Outlook is not running'; exit 4 }
+    ${'$'}ol = New-Object -ComObject Outlook.Application
+  }
 } catch { Write-Output ('FATAL Outlook could not be started: ' + ${'$'}_.Exception.Message); exit 2 }
 try {
-  ${'$'}r = Get-Content -Raw -Encoding UTF8 -LiteralPath ${'$'}Req | ConvertFrom-Json
   ${'$'}ns = ${'$'}ol.GetNamespace('MAPI')
   ${'$'}ci = [Globalization.CultureInfo]::InvariantCulture
   if (${'$'}r.action -eq 'create') {
@@ -48,6 +52,38 @@ try {
     Done @{ created = ${'$'}true }
     exit 0
   }
+  if (${'$'}r.action -eq 'clearflags') {
+    ${'$'}n = 0
+    foreach (${'$'}id in @(${'$'}r.ids)) {
+      try { ${'$'}m = ${'$'}ns.GetItemFromID([string]${'$'}id); ${'$'}m.FlagStatus = 1; ${'$'}m.Save(); ${'$'}n++ } catch { }
+    }
+    Done @{ cleared = ${'$'}n }
+    exit 0
+  }
+  if (${'$'}r.action -eq 'syncdue') {
+    ${'$'}res = @()
+    foreach (${'$'}op in @(${'$'}r.ops)) {
+      try {
+        if (${'$'}op.op -eq 'delete') {
+          if (${'$'}op.entryId) { try { ${'$'}ns.GetItemFromID([string]${'$'}op.entryId).Delete() } catch { } }
+          ${'$'}res += @{ taskId = [string]${'$'}op.taskId; entryId = '' }
+        } else {
+          ${'$'}a = ${'$'}null
+          if (${'$'}op.entryId) { try { ${'$'}a = ${'$'}ns.GetItemFromID([string]${'$'}op.entryId) } catch { ${'$'}a = ${'$'}null } }
+          if (${'$'}a -eq ${'$'}null) { ${'$'}a = ${'$'}ol.CreateItem(1); ${'$'}a.ReminderSet = ${'$'}false; ${'$'}a.BusyStatus = 0; ${'$'}a.Categories = 'KAR Planner' }
+          ${'$'}d = [datetime]::ParseExact([string]${'$'}op.date, 'yyyy-MM-dd', ${'$'}ci)
+          ${'$'}a.AllDayEvent = ${'$'}true
+          ${'$'}a.Start = ${'$'}d
+          ${'$'}a.End = ${'$'}d.AddDays(1)
+          ${'$'}a.Subject = [string]${'$'}op.subject
+          ${'$'}a.Save()
+          ${'$'}res += @{ taskId = [string]${'$'}op.taskId; entryId = [string]${'$'}a.EntryID }
+        }
+      } catch { }
+    }
+    Done @{ map = @(${'$'}res) }
+    exit 0
+  }
   ${'$'}from = (Get-Date).Date
   ${'$'}to = ${'$'}from.AddDays([int]${'$'}r.days)
   ${'$'}cal = ${'$'}ns.GetDefaultFolder(9).Items
@@ -58,6 +94,7 @@ try {
   foreach (${'$'}e in ${'$'}cal.Restrict(${'$'}f)) {
     if (${'$'}events.Count -ge 300) { break }
     try {
+      if (${'$'}e.Categories -like '*KAR Planner*') { continue }
       ${'$'}events += @{ id = [string]${'$'}e.EntryID; subject = [string]${'$'}e.Subject; start = ${'$'}e.Start.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci)
         end = ${'$'}e.End.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); location = [string]${'$'}e.Location; organizer = [string]${'$'}e.Organizer
         attendees = ([string]${'$'}e.RequiredAttendees + '; ' + [string]${'$'}e.OptionalAttendees); allDay = [bool]${'$'}e.AllDayEvent }
@@ -110,10 +147,28 @@ try {
     }
 
     /** Calendar events for the next [days] days (starting today) and optionally flagged e-mails. */
-    fun fetch(days: Int, withMail: Boolean): OutlookSnapshot {
-        val (err, json) = run(JSONObject().put("action", "read").put("days", days).put("mail", withMail))
+    fun fetch(days: Int, withMail: Boolean, passive: Boolean = false): OutlookSnapshot {
+        val (err, json) = run(JSONObject().put("action", "read").put("days", days).put("mail", withMail).put("passive", passive))
         if (err != null) return OutlookSnapshot(emptyList(), emptyList(), err)
         return runCatching { CalendarLogic.parse(json) }.getOrElse { OutlookSnapshot(emptyList(), emptyList(), "Couldn't read Outlook's answer: ${it.message}") }
+    }
+
+    /** Marks flagged e-mails as complete in Outlook (only when Outlook is already running). Returns error text or null. */
+    fun completeFlags(entryIds: List<String>): String? =
+        run(JSONObject().put("action", "clearflags").put("passive", true).put("ids", JSONArray(entryIds))).first
+
+    /** One change for the due-date calendar items: op is "upsert" or "delete". */
+    data class DueOp(val op: String, val taskId: String, val entryId: String, val subject: String, val date: String)
+
+    /** Adds / moves / removes all-day "Due: …" items (category "KAR Planner") in your default Outlook calendar. */
+    fun syncDue(ops: List<DueOp>): Pair<String?, Map<String, String>> {
+        val arr = JSONArray(ops.map { JSONObject().put("op", it.op).put("taskId", it.taskId).put("entryId", it.entryId).put("subject", it.subject).put("date", it.date) })
+        val (err, json) = run(JSONObject().put("action", "syncdue").put("passive", true).put("ops", arr))
+        if (err != null) return err to emptyMap()
+        return runCatching {
+            val m = JSONObject(json).optJSONArray("map") ?: JSONArray()
+            null to (0 until m.length()).associate { m.getJSONObject(it).getString("taskId") to m.getJSONObject(it).optString("entryId") }
+        }.getOrElse { it.message to emptyMap() }
     }
 
     /** Opens a new meeting invite in Outlook for you to review and send. Returns an error text or null. */

@@ -48,6 +48,10 @@ fun TimesheetScreen(
     onAddManual: (String?, String, Long, Int) -> Unit,
     onDelete: (String) -> Unit,
     onExportCsv: (String) -> Unit,
+    ratePerHour: Double,
+    currency: String,
+    onRate: (Double) -> Unit,
+    alertMinutes: Int,
 ) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
@@ -55,6 +59,7 @@ fun TimesheetScreen(
     var pickedTask by remember { mutableStateOf<TaskEntity?>(null) }
     var query by remember { mutableStateOf("") }
     var minutes by remember { mutableStateOf("30") }
+    var rateText by remember { mutableStateOf(if (ratePerHour > 0) ratePerHour.toString().removeSuffix(".0") else "") }
     val running = entries.firstOrNull { it.end == null }
     val today = Ist.today()
     val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
@@ -70,7 +75,7 @@ fun TimesheetScreen(
                 Text("Time tracking", style = MaterialTheme.typography.headlineSmall, color = KarColors.Navy)
                 Text("Start a timer on an activity, or log time by hand. Totals for today and this week.", style = MaterialTheme.typography.bodySmall, color = KarColors.Slate)
             }
-            OutlinedButton(onClick = { onExportCsv(TimeCalc.csv(entries, IST_ZONE)) }, enabled = entries.isNotEmpty()) { Text("Export for Excel") }
+            OutlinedButton(onClick = { onExportCsv(TimeCalc.csv(entries, IST_ZONE, ratePerHour)) }, enabled = entries.isNotEmpty()) { Text("Export for Excel") }
         }
         DepthCard(Modifier.fillMaxWidth(), elevation = 2.dp) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -98,10 +103,30 @@ fun TimesheetScreen(
                 }
             }
         }
+        if (running != null && (now - running.start) / 60_000 >= alertMinutes) {
+            Text("This timer has been running for ${TimeCalc.hm((now - running.start) / 60_000)} – stop it if you are done.", style = MaterialTheme.typography.labelLarge, color = KarColors.Red)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Stat("Today", TimeCalc.hm(todayMin), Modifier.weight(1f))
-            Stat("This week", TimeCalc.hm(weekMin), Modifier.weight(1f))
+            Stat("Today", TimeCalc.hm(todayMin) + if (ratePerHour > 0) "  ·  $currency${"%,.0f".format(TimeCalc.cost(todayMin, ratePerHour))}" else "", Modifier.weight(1f))
+            Stat("This week", TimeCalc.hm(weekMin) + if (ratePerHour > 0) "  ·  $currency${"%,.0f".format(TimeCalc.cost(weekMin, ratePerHour))}" else "", Modifier.weight(1f))
             Stat("Entries", entries.size.toString(), Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Billing rate per hour ($currency)", style = MaterialTheme.typography.bodyMedium, color = KarColors.Ink)
+            Spacer(Modifier.width(8.dp))
+            OutlinedTextField(rateText, { v -> rateText = v.filter { c -> c.isDigit() || c == '.' }; onRate(rateText.toDoubleOrNull() ?: 0.0) }, singleLine = true, modifier = Modifier.width(120.dp))
+            Text("   0 = do not show amounts", style = MaterialTheme.typography.labelSmall, color = KarColors.Slate)
+        }
+        val logged = remember(entries, now / 60_000) { TimeCalc.byTask(entries, now) }
+        val budgets = tasks.filter { it.estimatedMinutes != null && (logged[it.id] ?: 0L) > 0 }.sortedByDescending { (logged[it.id] ?: 0L).toDouble() / it.estimatedMinutes!! }.take(8)
+        if (budgets.isNotEmpty()) {
+            Text("Time against estimate", style = MaterialTheme.typography.labelLarge, color = KarColors.Navy)
+            budgets.forEach { t ->
+                val l = logged[t.id] ?: 0L
+                val est = t.estimatedMinutes!!.toLong()
+                val pct = (l * 100 / est.coerceAtLeast(1)).toInt()
+                Text("${t.text.take(60)}  ·  ${TimeCalc.hm(l)} of ${TimeCalc.hm(est)} ($pct%)" + (if (l > est) "  ·  OVER BY ${TimeCalc.hm(l - est)}" else ""), style = MaterialTheme.typography.bodySmall, color = if (l > est) KarColors.Red else KarColors.Ink)
+            }
         }
         val byLabel = remember(entries, now / 60_000) { TimeCalc.byLabel(entries, now).take(6) }
         if (byLabel.isNotEmpty()) {
@@ -118,7 +143,7 @@ fun TimesheetScreen(
                             Text(e.label, style = MaterialTheme.typography.bodyMedium, color = KarColors.Ink)
                             Text("${s.toLocalDate()} ${"%02d:%02d".format(s.hour, s.minute)}", style = MaterialTheme.typography.labelSmall, color = KarColors.Slate)
                         }
-                        Text(if (e.end == null) "running" else TimeCalc.hm(e.minutes(now)), style = MaterialTheme.typography.labelLarge, color = KarColors.SkyDeep)
+                        Text(if (e.end == null) "running" else TimeCalc.hm(e.minutes(now)) + if (ratePerHour > 0) "  ·  $currency${"%,.0f".format(TimeCalc.cost(e.minutes(now), ratePerHour))}" else "", style = MaterialTheme.typography.labelLarge, color = KarColors.SkyDeep)
                         TextButton(onClick = { onDelete(e.id) }) { Text("Delete") }
                     }
                 }

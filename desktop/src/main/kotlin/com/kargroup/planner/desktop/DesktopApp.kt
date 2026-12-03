@@ -37,6 +37,9 @@ class DesktopApp {
     val commercials = CommercialStore()
     val timeTracker = TimeStore()
     val rules = RuleStore()
+    val fields = FieldStore()
+    val workflows = WorkflowStore()
+    val jobs = BackgroundJobs(this)
     val uiPrefs: SharedPreferences = DesktopContext.getSharedPreferences("kar_desktop", Context.MODE_PRIVATE)
 }
 

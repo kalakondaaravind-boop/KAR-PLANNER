@@ -91,6 +91,7 @@ fun main(args: Array<String>) {
     KarPalette.dark = desktop.uiPrefs.getBoolean("dark", false)
     DisplayPrefs.load(desktop)
     desktop.emails.startAutomation()
+    desktop.jobs.start()
     Runtime.getRuntime().addShutdownHook(Thread { runCatching { desktop.database.saveNow() } })
 
     application {
@@ -105,6 +106,12 @@ fun main(args: Array<String>) {
         // "N e-mails ready" → tray notification and an in-app message.
         LaunchedEffect(Unit) {
             desktop.emails.notices.collect { msg ->
+                trayState.sendNotification(Notification("KAR Planner", msg, Notification.Type.Info))
+                vm.toast(msg)
+            }
+        }
+        LaunchedEffect(Unit) {
+            desktop.jobs.notices.collect { msg ->
                 trayState.sendNotification(Notification("KAR Planner", msg, Notification.Type.Info))
                 vm.toast(msg)
             }

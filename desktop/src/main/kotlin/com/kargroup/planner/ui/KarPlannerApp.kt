@@ -485,14 +485,22 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
                         meetings = meetings,
                         onOpenMeeting = { meetingEditor = MeetingEditorRequest(it) },
                     )
-                    Screen.Calendar -> CalendarScreen(
+                    Screen.Calendar -> {
+                      val calSnap by app.jobs.calendar.collectAsState()
+                      val calLoading by app.jobs.calendarLoading.collectAsState()
+                      val calSync by app.jobs.lastSync.collectAsState()
+                      val calScope = rememberCoroutineScope()
+                      CalendarScreen(
+                        snap = calSnap, loading = calLoading, lastSync = calSync,
+                        onRefresh = { calScope.launch { app.jobs.refreshCalendar(manual = true) } },
                         tasks = tasks,
                         onCreateMom = { ev -> vm.meetingFromEvent(ev) { saved -> meetingEditor = MeetingEditorRequest(saved) } },
                         onCreateMailTasks = { vm.tasksFromMail(it) },
                         onCreateAllMoms = { vm.meetingsFromEvents(it) },
                         onCreateTask = { text, due -> vm.createTask(text, due) },
                         onToast = { vm.toast(it) },
-                    )
+                      )
+                    }
                     Screen.Timesheet -> {
                         val timeEntries by app.timeTracker.entries.collectAsState()
                         TimesheetScreen(
@@ -501,18 +509,16 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
                             onStop = { app.timeTracker.stop() },
                             onAddManual = { id, l, st, m -> app.timeTracker.addManual(id, l, st, m) },
                             onDelete = { app.timeTracker.remove(it) },
+                            ratePerHour = app.jobs.hourlyRate, currency = app.jobs.currency,
+                            onRate = { app.jobs.hourlyRate = it }, alertMinutes = app.jobs.timerAlertMinutes,
                             onExportCsv = { csv -> FileDialogs.save("Save time sheet for Excel", "KAR-Planner-time-${Ist.todayStr()}.csv")?.let { vm.saveTextFile(it, csv) } },
                         )
                     }
-                    Screen.Automation -> {
-                        val ruleList by app.rules.rules.collectAsState()
-                        AutomationScreen(
-                            rules = ruleList, tasks = tasks,
-                            onSaveRule = { app.rules.upsert(it) },
-                            onDeleteRule = { app.rules.remove(it) },
-                            onApply = { vm.applyRuleChanges(it) },
-                        )
-                    }
+                    Screen.Automation -> AutomationScreen(
+                        app = app, tasks = tasks,
+                        onSaveCsv = { name, csv -> FileDialogs.save("Save for Excel", name)?.let { vm.saveTextFile(it, csv) } },
+                        onToast = { vm.toast(it) },
+                    )
                     Screen.Templates -> TemplatesScreen(
                         activities = activityTemplates,
                         meetings = meetingTemplates,
@@ -793,6 +799,7 @@ fun KarPlannerApp(vm: MainViewModel, app: DesktopApp, openRemindersSignal: Int =
             onDismiss = { meetingEditor = null },
             onSave = { vm.saveMeeting(it); meetingEditor = null },
             onDelete = { vm.deleteMeeting(it); meetingEditor = null },
+            onSendInvite = { vm.sendMinutesInvite(it) },
             onExportWord = { m ->
                 FileDialogs.save("Save minutes as a Word document", com.kargroup.planner.data.MomDocExport.fileName(m))?.let { vm.exportMomWord(m, it) }
             },

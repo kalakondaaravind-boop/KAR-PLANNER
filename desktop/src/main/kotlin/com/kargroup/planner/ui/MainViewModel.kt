@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import com.kargroup.planner.desktop.DesktopApp
 import com.kargroup.planner.desktop.AppDirs
+import com.kargroup.planner.desktop.toMeeting
 import java.io.File
 
 
@@ -441,12 +442,7 @@ class MainViewModel(private val karApp: DesktopApp) {
     fun meetingFromEvent(ev: com.kargroup.planner.desktop.CalEvent, onSaved: (MeetingMinuteEntity) -> Unit) = viewModelScope.launch {
         val date = ev.start.toLocalDate().toString()
         val existing = meetings.value.firstOrNull { it.title.equals(ev.subject, true) && it.meetingDate == date }
-        val minutes = java.time.Duration.between(ev.start, ev.end).toMinutes().toInt().coerceIn(5, 600)
-        val m = existing ?: MeetingMinuteEntity(
-            title = ev.subject, meetingDate = date, meetingTime = "%02d:%02d".format(ev.start.hour, ev.start.minute),
-            durationMinutes = minutes, attendees = (listOf(ev.organizer) + ev.attendees).map { it.substringBefore('<').trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() },
-            agenda = ev.location.takeIf { it.isNotBlank() }?.let { "Location: $it" } ?: "",
-        )
+        val m = existing ?: ev.toMeeting()
         if (existing == null) repo.saveMeeting(m)
         toast(if (existing == null) "Minutes created from the Outlook meeting" else "Opened the existing minutes")
         onSaved(m)
@@ -458,12 +454,7 @@ class MainViewModel(private val karApp: DesktopApp) {
         events.filter { !it.allDay }.forEach { ev ->
             val date = ev.start.toLocalDate().toString()
             if (meetings.value.none { it.title.equals(ev.subject, true) && it.meetingDate == date }) {
-                repo.saveMeeting(MeetingMinuteEntity(
-                    title = ev.subject, meetingDate = date, meetingTime = "%02d:%02d".format(ev.start.hour, ev.start.minute),
-                    durationMinutes = java.time.Duration.between(ev.start, ev.end).toMinutes().toInt().coerceIn(5, 600),
-                    attendees = (listOf(ev.organizer) + ev.attendees).map { it.substringBefore('<').trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() },
-                    agenda = ev.location.takeIf { it.isNotBlank() }?.let { "Location: $it" } ?: "",
-                ))
+                repo.saveMeeting(ev.toMeeting())
                 made++
             }
         }
@@ -477,11 +468,13 @@ class MainViewModel(private val karApp: DesktopApp) {
         mails.forEach { m ->
             val text = "FOLLOW UP: ${m.subject}".uppercase().take(200)
             if (text in open) return@forEach
-            repo.saveTask(TaskEntity(
+            val t = TaskEntity(
                 text = text, dueDate = m.due.ifBlank { null },
                 notes = "From ${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.preview.isNotBlank()) "\n${m.preview}" else ""),
                 createdAt = System.currentTimeMillis() + made,
-            ))
+            )
+            repo.saveTask(t)
+            karApp.jobs.linkMail(t.id, m.id)
             made++
         }
         toast(if (made == 0) "These e-mails are already in your planner" else "$made activit${if (made == 1) "y" else "ies"} created from flagged e-mails")
@@ -492,10 +485,21 @@ class MainViewModel(private val karApp: DesktopApp) {
         toast("Activity created")
     }
 
-    /** Applies the changes shown in the automation preview. */
-    fun applyRuleChanges(changes: List<com.kargroup.planner.desktop.RuleChange>) = viewModelScope.launch {
-        changes.forEach { repo.saveTask(it.after) }
-        toast("${changes.size} change${if (changes.size == 1) "" else "s"} applied")
+    /** Opens the minutes as a meeting invite / follow-up in Outlook (to the participants' e-mail addresses) for you to review and send. */
+    fun sendMinutesInvite(m: MeetingMinuteEntity) = viewModelScope.launch {
+        val people = persons.value
+        val addrs = m.attendees.map { com.kargroup.planner.desktop.EmailComposer.emailOf(it, people) ?: it }
+        val start = runCatching { java.time.LocalDateTime.of(java.time.LocalDate.parse(m.meetingDate), java.time.LocalTime.parse(m.meetingTime)) }.getOrElse { java.time.LocalDateTime.now() }
+        val body = buildString {
+            append("MINUTES OF MEETING – ${m.title}\n").append(Ist.formatFull(m.meetingDate)).append(" ").append(m.meetingTime).append("\n\n")
+            if (m.agenda.isNotBlank()) append("AGENDA\n").append(m.agenda).append("\n\n")
+            if (m.discussionNotes.isNotBlank()) append("DISCUSSION POINTS\n").append(m.discussionNotes).append("\n\n")
+            if (m.keyDecisions.isNotEmpty()) append("KEY DECISIONS\n").append(m.keyDecisions.mapIndexed { i, d -> "${i + 1}. $d" }.joinToString("\n")).append("\n\n")
+            val acts = m.actionItems.filter { it.description.isNotBlank() }
+            if (acts.isNotEmpty()) append("ACTION POINTS\n").append(acts.joinToString("\n") { "• ${it.description} – ${it.assignee.ifBlank { "unassigned" }}" + (it.dueDate?.let { d -> " – ${Ist.formatFull(d)}" } ?: "") })
+        }
+        val err = withContext(Dispatchers.IO) { com.kargroup.planner.desktop.OutlookCalendar.createInvite("Minutes: ${m.title}", start, m.durationMinutes, addrs, body) }
+        toast(err ?: "Minutes opened in Outlook – review and press Send")
     }
 
     fun deleteMeeting(meeting: MeetingMinuteEntity) = viewModelScope.launch {
