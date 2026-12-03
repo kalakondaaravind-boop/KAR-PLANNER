@@ -348,11 +348,37 @@ fun MeetingEditorDialog(
                             OutlinedTextField(
                                 attendeeInput,
                                 { attendeeInput = it },
-                                label = { Text("Add attendee (comma separates)") },
+                                label = { Text("Add attendee – type to search, comma separates") },
                                 singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                                    val last = attendeeInput.substringAfterLast(',').trim()
+                                    val first = people.firstOrNull { p -> last.isNotEmpty() && p.name.contains(last, true) && p.name !in attendees }
+                                    if (first != null) { attendeeInput = attendeeInput.substringBeforeLast(',', "").let { b -> if (b.isEmpty()) first.name else "$b, ${first.name}" }; addAttendee() } else addAttendee()
+                                }),
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = { addAttendee() }) { Icon(Icons.Outlined.Add, "Add attendee", tint = KarColors.Navy) }
+                        }
+                        // people whose name contains what is being typed – tap to add
+                        val typed = attendeeInput.substringAfterLast(',').trim()
+                        if (typed.isNotEmpty()) {
+                            val matches = people.filter { it.name.contains(typed, ignoreCase = true) && attendees.none { a -> a.equals(it.name, true) } }.take(8)
+                            if (matches.isNotEmpty()) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    matches.forEach { p ->
+                                        AssistChip(
+                                            onClick = {
+                                                val before = attendeeInput.substringBeforeLast(',', "")
+                                                attendeeInput = if (before.isEmpty()) p.name else "$before, ${p.name}"
+                                                addAttendee()
+                                            },
+                                            label = { Text(p.name) },
+                                            leadingIcon = { Icon(Icons.Outlined.Person, null, Modifier.size(16.dp)) },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 

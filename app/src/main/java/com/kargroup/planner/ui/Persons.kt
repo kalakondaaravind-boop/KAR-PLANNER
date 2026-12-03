@@ -19,12 +19,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -101,13 +104,43 @@ fun PersonPicker(
             onDismissRequest = { open = false },
             modifier = Modifier.heightIn(max = 360.dp),
         ) {
-            DropdownMenuItem(
-                text = { Text("Unassigned", color = KarColors.Slate) },
-                leadingIcon = { Icon(Icons.Outlined.PersonOff, null, tint = KarColors.SlateLight) },
-                trailingIcon = { if (current.isEmpty()) Icon(Icons.Outlined.Check, null, tint = KarColors.SkyDeep) },
-                onClick = { onValueChange(""); open = false },
+            // Type to filter: the list shows only people whose name or role contains what you typed.
+            var query by remember(open) { mutableStateOf("") }
+            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+            val q = query.trim()
+            val shown = if (q.isEmpty()) people else people.filter { it.name.contains(q, ignoreCase = true) || (it.role ?: "").contains(q, ignoreCase = true) }
+                .sortedByDescending { it.name.startsWith(q, ignoreCase = true) }
+            androidx.compose.runtime.LaunchedEffect(open) { if (open) runCatching { focus.requestFocus() } }
+            androidx.compose.material3.OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Type a name to search…") },
+                leadingIcon = { Icon(Icons.Outlined.Search, null, tint = KarColors.Slate) },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                    shown.firstOrNull()?.let { onValueChange(it.name); open = false }
+                }),
+                modifier = Modifier
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .width(280.dp)
+                    .focusRequester(focus)
+                    .onPreviewKeyEvent { e ->
+                        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && (e.key == androidx.compose.ui.input.key.Key.Enter || e.key == androidx.compose.ui.input.key.Key.NumPadEnter)) {
+                            shown.firstOrNull()?.let { onValueChange(it.name); open = false }
+                            true
+                        } else false
+                    },
             )
-            people.forEach { p ->
+            if (q.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("Unassigned", color = KarColors.Slate) },
+                    leadingIcon = { Icon(Icons.Outlined.PersonOff, null, tint = KarColors.SlateLight) },
+                    trailingIcon = { if (current.isEmpty()) Icon(Icons.Outlined.Check, null, tint = KarColors.SkyDeep) },
+                    onClick = { onValueChange(""); open = false },
+                )
+            }
+            shown.forEach { p ->
                 val sel = p.name.equals(current, ignoreCase = true)
                 DropdownMenuItem(
                     text = {
@@ -124,6 +157,12 @@ fun PersonPicker(
             if (people.isEmpty()) {
                 DropdownMenuItem(
                     text = { Text("No people added yet", color = KarColors.SlateLight) },
+                    enabled = false,
+                    onClick = {},
+                )
+            } else if (shown.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No one matches \"$q\"", color = KarColors.SlateLight) },
                     enabled = false,
                     onClick = {},
                 )
