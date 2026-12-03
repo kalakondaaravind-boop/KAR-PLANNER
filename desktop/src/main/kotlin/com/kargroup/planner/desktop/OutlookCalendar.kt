@@ -151,7 +151,7 @@ try {
             ${'$'}id = [string]${'$'}m.EntryID
             if (${'$'}mailSeen.ContainsKey(${'$'}id)) { continue }
             ${'$'}mailSeen[${'$'}id] = ${'$'}true
-            ${'$'}b = [string]${'$'}m.Body; if (${'$'}b.Length -gt 300) { ${'$'}b = ${'$'}b.Substring(0, 300) }
+            ${'$'}b = (([regex]::Split([string]${'$'}m.Body, '\r?\n') | ForEach-Object { ${'$'}_.Trim() } | Where-Object { ${'$'}_ -ne '' } | Select-Object -First 10) -join "`n"); if (${'$'}b.Length -gt 2500) { ${'$'}b = ${'$'}b.Substring(0, 2500) }
             ${'$'}mail += @{ id = ${'$'}id; subject = [string]${'$'}m.Subject; from = [string]${'$'}m.SenderName
               received = ${'$'}m.ReceivedTime.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); preview = ${'$'}b
               due = ${'$'}(if (${'$'}m.TaskDueDate.Year -lt 3000) { ${'$'}m.TaskDueDate.ToString('yyyy-MM-dd', ${'$'}ci) } else { '' }) }
@@ -169,7 +169,7 @@ try {
           ${'$'}id = [string]${'$'}m.EntryID
           if (${'$'}mailSeen.ContainsKey(${'$'}id)) { continue }
           ${'$'}mailSeen[${'$'}id] = ${'$'}true
-          ${'$'}b = [string]${'$'}m.Body; if (${'$'}b.Length -gt 300) { ${'$'}b = ${'$'}b.Substring(0, 300) }
+          ${'$'}b = (([regex]::Split([string]${'$'}m.Body, '\r?\n') | ForEach-Object { ${'$'}_.Trim() } | Where-Object { ${'$'}_ -ne '' } | Select-Object -First 10) -join "`n"); if (${'$'}b.Length -gt 2500) { ${'$'}b = ${'$'}b.Substring(0, 2500) }
           ${'$'}mail += @{ id = ${'$'}id; subject = [string]${'$'}m.Subject; from = [string]${'$'}m.SenderName
             received = ${'$'}m.ReceivedTime.ToString('yyyy-MM-ddTHH:mm:ss', ${'$'}ci); preview = ${'$'}b
             due = ${'$'}(if (${'$'}m.TaskDueDate.Year -lt 3000) { ${'$'}m.TaskDueDate.ToString('yyyy-MM-dd', ${'$'}ci) } else { '' }) }
@@ -269,7 +269,7 @@ object CalendarLogic {
         val ml = o.optJSONArray("mail") ?: JSONArray()
         val mail = (0 until ml.length()).map { i ->
             val m = ml.getJSONObject(i)
-            FlaggedMail(m.optString("id"), m.optString("subject").ifBlank { "(no subject)" }, m.optString("from"), m.optString("received"), m.optString("preview").replace(Regex("\\s+"), " ").trim(), m.optString("due"))
+            FlaggedMail(m.optString("id"), m.optString("subject").ifBlank { "(no subject)" }, m.optString("from"), m.optString("received"), m.optString("preview").replace("\r", "").lines().map { it.replace(Regex("[ \\t]+"), " ").trim() }.filter { it.isNotEmpty() }.take(10).joinToString("\n"), m.optString("due"))
         }
         return OutlookSnapshot(events, mail, null, o.optString("diag"))
     }

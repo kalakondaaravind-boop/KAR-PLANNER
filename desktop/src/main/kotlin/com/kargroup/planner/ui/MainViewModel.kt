@@ -490,7 +490,7 @@ class MainViewModel(private val karApp: DesktopApp) {
             if (text in open) return@forEach
             val t = TaskEntity(
                 text = text, dueDate = m.due.ifBlank { null },
-                notes = "From ${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.preview.isNotBlank()) "\n${m.preview}" else ""),
+                notes = "From ${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.preview.isNotBlank()) "\n\nFirst lines of the e-mail:\n${m.preview}" else ""),
                 createdAt = System.currentTimeMillis() + made,
             )
             repo.saveTask(t)

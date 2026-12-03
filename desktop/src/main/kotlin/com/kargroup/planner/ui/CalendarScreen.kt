@@ -165,7 +165,7 @@ private fun MailList(mail: List<FlaggedMail>, onCreateTasks: (List<FlaggedMail>)
                     Column(Modifier.weight(1f)) {
                         Text(m.subject, style = MaterialTheme.typography.bodyMedium, color = KarColors.Ink, fontWeight = FontWeight.Medium)
                         Text("${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.due.isNotBlank()) " · flag due ${m.due}" else ""), style = MaterialTheme.typography.labelSmall, color = KarColors.Slate)
-                        if (m.preview.isNotBlank()) Text(m.preview.take(180), style = MaterialTheme.typography.bodySmall, color = KarColors.Slate)
+                        if (m.preview.isNotBlank()) Text(m.preview.replace('\n', ' ').take(180), style = MaterialTheme.typography.bodySmall, color = KarColors.Slate)
                     }
                     TextButton(onClick = { onCreateTasks(listOf(m)) }) { Text("Create activity") }
                 }
