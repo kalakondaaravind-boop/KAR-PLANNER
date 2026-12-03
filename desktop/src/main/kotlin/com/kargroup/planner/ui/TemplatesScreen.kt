@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui
 
+import com.kargroup.planner.data.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -178,7 +179,7 @@ fun TemplatesScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    if (name.isNotBlank()) TagChip(name.uppercase(), color)
+                    if (name.isNotBlank()) TagChip(name.ui(), color)
                 }
             },
             confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSaveTag(Tag(name, color), old); editTag = null }) { Text("Save") } },

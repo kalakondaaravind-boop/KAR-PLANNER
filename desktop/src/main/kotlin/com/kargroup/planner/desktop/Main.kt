@@ -84,6 +84,7 @@ private fun shortcut(e: KeyEvent): DesktopCommand? {
 
 @Suppress("DEPRECATION")
 fun main(args: Array<String>) {
+    com.kargroup.planner.data.UiCase.allCaps = false // Windows app: text appears as typed, not in capitals
     val startHidden = args.any { it.equals("--minimized", ignoreCase = true) }
     val desktop = DesktopApp()
     // Flatter, more corporate surfaces on the PC; remembered light / dark theme.

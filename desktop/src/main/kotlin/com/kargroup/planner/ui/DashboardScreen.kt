@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui
 
+import com.kargroup.planner.data.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -168,7 +169,7 @@ fun DashboardScreen(
             val right: @Composable (Modifier) -> Unit = { mod ->
                 Column(mod, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Panel("Workload by person", "Open activities · red = overdue", actionLabel = "By person", onAction = { onNavigate(Screen.People) }) {
-                        val rows = open.groupBy { it.assignee?.trim()?.uppercase()?.ifBlank { null } ?: "UNASSIGNED" }
+                        val rows = open.groupBy { it.assignee?.trim()?.ui()?.ifBlank { null } ?: "UNASSIGNED" }
                             .map { (n, l) -> Triple(n, l.size, l.count { it in overdue }) }
                             .sortedByDescending { it.second }.take(8)
                         val max = (rows.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)

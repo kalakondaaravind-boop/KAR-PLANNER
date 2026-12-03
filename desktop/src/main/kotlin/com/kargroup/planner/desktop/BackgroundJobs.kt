@@ -1,5 +1,6 @@
 package com.kargroup.planner.desktop
 
+import com.kargroup.planner.data.ui
 import com.kargroup.planner.data.MeetingMinuteEntity
 import com.kargroup.planner.data.MomDocImport
 import com.kargroup.planner.data.TaskEntity
@@ -246,13 +247,13 @@ class BackgroundJobs(private val app: DesktopApp) {
     private suspend fun autoMailTasks(snap: OutlookSnapshot) {
         if (!flagTasks || snap.flagged.isEmpty()) return
         val seen = readJson("mail-seen.json")
-        val openTexts = app.database.snapshot().tasks.filter { !it.done }.map { it.text.uppercase() }.toSet()
+        val openTexts = app.database.snapshot().tasks.filter { !it.done }.map { it.text.lowercase() }.toSet()
         var made = 0
         for (m in snap.flagged) {
             if (seen.has(m.id)) continue
-            val text = "FOLLOW UP: ${m.subject}".uppercase().take(200)
+            val text = "Follow up: ${m.subject}".ui().take(200)
             seen.put(m.id, true)
-            if (text in openTexts) continue
+            if (text.lowercase() in openTexts) continue
             val t = TaskEntity(
                 text = text, dueDate = m.due.ifBlank { null },
                 notes = "From ${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.preview.isNotBlank()) "\n\nFirst lines of the e-mail:\n${m.preview}" else ""),

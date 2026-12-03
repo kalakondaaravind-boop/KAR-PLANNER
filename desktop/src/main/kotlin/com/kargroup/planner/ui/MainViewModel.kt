@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui
 
+import com.kargroup.planner.data.ui
 import com.kargroup.planner.data.BackupCodec
 import com.kargroup.planner.data.ContextTagEntity
 import com.kargroup.planner.data.DataCounts
@@ -96,7 +97,7 @@ class MainViewModel(private val karApp: DesktopApp) {
     }
 
     fun toast(msg: String) {
-        _messages.trySend(msg.uppercase())
+        _messages.trySend(msg.ui())
     }
 
     // ------------------------------------------------------------ navigation
@@ -483,11 +484,11 @@ class MainViewModel(private val karApp: DesktopApp) {
 
     /** Turns flagged Outlook e-mails into activities (flag due date if any); mails already added are skipped. */
     fun tasksFromMail(mails: List<com.kargroup.planner.desktop.FlaggedMail>) = viewModelScope.launch {
-        val open = tasks.value.filter { !it.done }.map { it.text.uppercase() }.toSet()
+        val open = tasks.value.filter { !it.done }.map { it.text.lowercase() }.toSet()
         var made = 0
         mails.forEach { m ->
-            val text = "FOLLOW UP: ${m.subject}".uppercase().take(200)
-            if (text in open) return@forEach
+            val text = "Follow up: ${m.subject}".ui().take(200)
+            if (text.lowercase() in open) return@forEach
             val t = TaskEntity(
                 text = text, dueDate = m.due.ifBlank { null },
                 notes = "From ${m.from} · ${m.received.replace('T', ' ').take(16)}" + (if (m.preview.isNotBlank()) "\n\nFirst lines of the e-mail:\n${m.preview}" else ""),
@@ -633,7 +634,7 @@ class MainViewModel(private val karApp: DesktopApp) {
     suspend fun createFromTemplate(t: com.kargroup.planner.desktop.ActivityTemplate): TaskEntity {
         val base = System.currentTimeMillis()
         val task = TaskEntity(
-            text = t.title.uppercase(),
+            text = t.title.ui(),
             notes = t.notes.ifBlank { null },
             priority = t.priority,
             estimatedMinutes = t.estimatedMinutes,
@@ -644,7 +645,7 @@ class MainViewModel(private val karApp: DesktopApp) {
         )
         repo.saveTask(task)
         t.subtasks.forEachIndexed { i, (text, who) ->
-            repo.saveTask(TaskEntity(text = text.uppercase(), assignee = who.ifBlank { task.assignee }, parentId = task.id, projectId = task.projectId, createdAt = base + 1 + i))
+            repo.saveTask(TaskEntity(text = text.ui(), assignee = who.ifBlank { task.assignee }, parentId = task.id, projectId = task.projectId, createdAt = base + 1 + i))
         }
         toast("Created from template \"${t.name}\"")
         return task

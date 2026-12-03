@@ -30,7 +30,7 @@ object QuickParse {
 
         var assignee: String? = null
         Regex("(^|\\s)@([\\p{L}][\\p{L}._-]*)").find(s)?.let {
-            assignee = it.groupValues[2].replace('_', ' ').trim('.', '-', ' ').uppercase()
+            assignee = it.groupValues[2].replace('_', ' ').trim('.', '-', ' ').ui()
             s = s.removeRange(it.range).trim()
         }
         var priority: String? = null
@@ -58,6 +58,6 @@ object QuickParse {
         }
         val title = words.joinToString(" ").trim().trimEnd(',', ';', '-', '–').trim()
         if (title.isEmpty()) return null
-        return QuickItem(title.uppercase(), priority, due, assignee)
+        return QuickItem(title.ui(), priority, due, assignee)
     }
 }

@@ -34,6 +34,7 @@ import javax.swing.SwingUtilities
 object Smoke {
 @JvmStatic
 fun main(args: Array<String>) {
+    com.kargroup.planner.data.UiCase.allCaps = false
     val out = File(args.firstOrNull() ?: "smoke-out").apply { mkdirs() }
     val app = DesktopApp()
     val repo = app.repository
@@ -196,7 +197,7 @@ fun main(args: Array<String>) {
     // Quick-add parser and Insights calculations on the sample data
     run {
         val q = QuickParse.parse("Send Airtel deck @Falguni by Friday !high", Ist.today())
-        check(q != null && q.assignee == "FALGUNI" && q.priority == "high" && q.dueDate != null) { "QuickParse failed: $q" }
+        check(q != null && q.assignee.equals("falguni", true) && q.priority == "high" && q.dueDate != null) { "QuickParse failed: $q" }
         val ins = app.database.snapshot().let { InsightsCalc.compute(it.tasks, it.meetings) }
         check(ins.forecastWeeks.size == 4 && ins.ageBuckets.size == 4) { "Insights: unexpected shape" }
         // Outlook answer parsing and free-time logic (Outlook itself is not available on the build machine)
@@ -214,10 +215,10 @@ fun main(args: Array<String>) {
         check(wfDef.stages.size == 2 && wfDef.stages[1].owner == "Ravi" && wfDef.stages[1].days == 1) { "Stage parsing failed" }
         val today0 = java.time.LocalDate.of(2026, 12, 3)
         val st0 = WorkflowEngine.start(wfDef, "Airtel invoice", today0)
-        check(st0.newTask!!.assignee == "ASHA" && st0.newTask!!.dueDate == "2026-12-05") { "Workflow start wrong: ${st0.newTask}" }
+        check(st0.newTask!!.assignee.equals("asha", true) && st0.newTask!!.dueDate == "2026-12-05") { "Workflow start wrong: ${st0.newTask}" }
         check(WorkflowEngine.step(st0.run, wfDef, listOf(st0.newTask!!), today0) == null) { "Workflow moved before the activity was done" }
         val st1 = WorkflowEngine.step(st0.run, wfDef, listOf(st0.newTask!!.copy(done = true)), today0)!!
-        check(st1.run.stageIndex == 1 && st1.newTask!!.assignee == "RAVI" && st1.run.status == "ACTIVE") { "Workflow did not advance: $st1" }
+        check(st1.run.stageIndex == 1 && st1.newTask!!.assignee.equals("ravi", true) && st1.run.status == "ACTIVE") { "Workflow did not advance: $st1" }
         val back = WorkflowEngine.sendBack(st1.run, wfDef, today0)!!
         check(back.run.stageIndex == 0 && back.deleteTaskId == st1.newTask!!.id) { "Send back failed" }
         val st2 = WorkflowEngine.step(st1.run, wfDef, listOf(st1.newTask!!.copy(done = true)), today0)!!

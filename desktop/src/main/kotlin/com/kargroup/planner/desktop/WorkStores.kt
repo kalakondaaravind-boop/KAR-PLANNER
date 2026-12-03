@@ -1,5 +1,6 @@
 package com.kargroup.planner.desktop
 
+import com.kargroup.planner.data.ui
 import com.kargroup.planner.data.Priority
 import com.kargroup.planner.data.TaskEntity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -188,8 +189,8 @@ object RulesEngine {
                 when (r.action) {
                     "SET_PRIORITY" -> normPriority(v).takeIf { it in Priority.ALL }?.let { next = cur.copy(priority = it) }
                     "SET_DUE_IN_DAYS" -> v.toIntOrNull()?.let { next = cur.copy(dueDate = today.plusDays(it.toLong()).toString()) }
-                    "SET_ASSIGNEE" -> if (v.isNotEmpty()) next = cur.copy(assignee = v.uppercase())
-                    "ADD_TAG" -> if (v.isNotEmpty() && tags.none { it.equals(v, true) }) { addTag = v.uppercase(); tags.add(addTag) }
+                    "SET_ASSIGNEE" -> if (v.isNotEmpty()) next = cur.copy(assignee = v.ui())
+                    "ADD_TAG" -> if (v.isNotEmpty() && tags.none { it.equals(v, true) }) { addTag = v.ui(); tags.add(addTag) }
                     "MOVE_TO_PROJECT" -> ctx.projects.firstOrNull { it.name.equals(v, true) }?.let { next = cur.copy(projectId = it.id) }
                     "ADD_NOTE" -> {
                         if (v.isNotEmpty() && !cur.notes.orEmpty().contains(v)) {

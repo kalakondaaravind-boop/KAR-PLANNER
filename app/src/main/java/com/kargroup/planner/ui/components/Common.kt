@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui.components
 
+import com.kargroup.planner.data.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,7 +97,7 @@ fun ColorDot(color: Color, size: Int = 10) {
 @Composable
 fun FieldLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(),
+        text.ui(),
         style = MaterialTheme.typography.labelSmall,
         color = KarColors.Slate,
         fontWeight = FontWeight.Bold,

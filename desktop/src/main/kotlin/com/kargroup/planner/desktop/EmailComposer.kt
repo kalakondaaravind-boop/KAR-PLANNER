@@ -1,5 +1,6 @@
 package com.kargroup.planner.desktop
 
+import com.kargroup.planner.data.ui
 import com.kargroup.planner.data.MeetingMinuteEntity
 import com.kargroup.planner.data.PersonEntity
 import com.kargroup.planner.data.PlannerSettings
@@ -333,7 +334,7 @@ object EmailComposer {
         val until = today.plusDays(es.reminderDaysAhead.toLong()).toString()
         val open = data.tasks.filter { !it.done && it.dueDate != null && !it.assignee.isNullOrBlank() }
         val relevant = open.filter { (es.remindOverdue && it.dueDate!! < todayStr) || (it.dueDate!! in todayStr..until) }
-        val byPerson = relevant.groupBy { it.assignee!!.trim().uppercase() }
+        val byPerson = relevant.groupBy { it.assignee!!.trim().ui() }
         val missing = ArrayList<String>()
         val drafts = byPerson.mapNotNull { (name, list) ->
             if (sameAssignee(name, es.myName)) return@mapNotNull null // you get the daily digest instead
@@ -437,7 +438,7 @@ object EmailComposer {
         val todayStr = today.toString()
         val weekAgo = today.minusDays(7)
         val week = "${today.get(IsoFields.WEEK_BASED_YEAR)}-W${today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
-        val names = data.tasks.mapNotNull { it.assignee?.trim()?.uppercase()?.ifBlank { null } }.distinct()
+        val names = data.tasks.mapNotNull { it.assignee?.trim()?.ui()?.ifBlank { null } }.distinct()
         val missing = ArrayList<String>()
         val drafts = names.mapNotNull { name ->
             if (sameAssignee(name, es.myName)) return@mapNotNull null

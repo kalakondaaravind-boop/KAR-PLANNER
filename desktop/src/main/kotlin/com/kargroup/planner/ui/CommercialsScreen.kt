@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui
 
+import com.kargroup.planner.data.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.HorizontalScrollbar
 import androidx.compose.foundation.LocalScrollbarStyle
@@ -555,7 +556,7 @@ private fun GridCell(
             Box(mod.background(KarColors.Card).padding(2.dp).background(KarColors.SkyDeep.copy(alpha = 0.08f)), contentAlignment = Alignment.CenterStart) {
                 BasicTextField(
                     value = tf,
-                    onValueChange = { tf = if (col.type == ColType.TEXT) it.copy(text = it.text.uppercase()) else it },
+                    onValueChange = { tf = if (col.type == ColType.TEXT) it.copy(text = it.text.ui()) else it },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.labelMedium.copy(color = KarColors.Ink, textAlign = if (numeric) TextAlign.End else TextAlign.Start),
                     cursorBrush = SolidColor(KarColors.SkyDeep),

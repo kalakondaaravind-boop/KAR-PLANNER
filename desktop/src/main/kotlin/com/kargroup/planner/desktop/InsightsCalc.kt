@@ -1,5 +1,6 @@
 package com.kargroup.planner.desktop
 
+import com.kargroup.planner.data.ui
 import com.kargroup.planner.data.MeetingMinuteEntity
 import com.kargroup.planner.data.TaskEntity
 import com.kargroup.planner.util.Ist
@@ -44,7 +45,7 @@ data class Insights(
 object InsightsCalc {
     private const val UNASSIGNED = "UNASSIGNED"
 
-    private fun owner(t: TaskEntity) = t.assignee?.trim()?.uppercase()?.ifBlank { null } ?: UNASSIGNED
+    private fun owner(t: TaskEntity) = t.assignee?.trim()?.ui()?.ifBlank { null } ?: UNASSIGNED
     private fun date(millis: Long?): LocalDate? = millis?.let { Instant.ofEpochMilli(it).atZone(Ist.ZONE).toLocalDate() }
 
     fun compute(tasks: List<TaskEntity>, meetings: List<MeetingMinuteEntity>, today: LocalDate = Ist.today()): Insights {

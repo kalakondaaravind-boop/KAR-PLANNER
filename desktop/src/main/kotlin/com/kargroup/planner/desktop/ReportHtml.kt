@@ -1,11 +1,12 @@
 package com.kargroup.planner.desktop
 
+import com.kargroup.planner.data.ui
 import com.kargroup.planner.ui.Report
 import com.kargroup.planner.util.Ist
 
 /** Printable HTML version of the Reports page (the browser's Print → Save as PDF gives a PDF). */
 object ReportHtml {
-    private fun e(s: String?) = (s ?: "").uppercase().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    private fun e(s: String?) = (s ?: "").ui().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     fun render(r: Report): String = buildString {
         append("<!doctype html><html><head><meta charset=\"utf-8\"><title>KAR PLANNER REPORT</title><style>")

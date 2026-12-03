@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui
 
+import com.kargroup.planner.data.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -133,7 +134,7 @@ private fun CalendarList(s: OutlookSnapshot, tasks: List<TaskEntity>, days: Int,
                             }
                             if (!e.allDay && e.start.toLocalDate() == day) {
                                 TextButton(onClick = { onCreateMom(e) }) { Text("Create MoM") }
-                                TextButton(onClick = { onCreateTask("PREPARE FOR ${e.subject.uppercase()}", day.toString()) }) { Text("Prep task") }
+                                TextButton(onClick = { onCreateTask("Prepare for ${e.subject}".ui(), day.toString()) }) { Text("Prep task") }
                             }
                         }
                     }

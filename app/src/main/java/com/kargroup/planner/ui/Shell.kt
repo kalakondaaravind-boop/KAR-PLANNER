@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui
 
+import com.kargroup.planner.data.ui
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -268,7 +269,7 @@ private fun StatCard(spec: StatSpec, modifier: Modifier, compact: Boolean, onNav
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    spec.label.uppercase(),
+                    spec.label.ui(),
                     style = MaterialTheme.typography.labelSmall,
                     letterSpacing = 0.8.sp,
                     color = KarColors.Slate,
@@ -407,7 +408,7 @@ private fun navCounts(tasks: List<TaskEntity>, today: String): NavCounts {
 @Composable
 private fun NavLabel(text: String) {
     Text(
-        text.uppercase(),
+        text.ui(),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
         color = KarColors.PastelLabel,

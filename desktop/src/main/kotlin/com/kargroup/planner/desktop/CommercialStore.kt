@@ -1,5 +1,6 @@
 package com.kargroup.planner.desktop
 
+import com.kargroup.planner.data.ui
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -256,11 +257,11 @@ object Commercials {
         val s = raw.trim()
         if (s.isEmpty()) return ""
         return when (col.type) {
-            ColType.NUMBER, ColType.CURRENCY, ColType.PERCENT -> number(s)?.let { plain(it) } ?: s.uppercase()
-            ColType.DATE -> parseDate(s)?.toString() ?: s.uppercase()
+            ColType.NUMBER, ColType.CURRENCY, ColType.PERCENT -> number(s)?.let { plain(it) } ?: s.ui()
+            ColType.DATE -> parseDate(s)?.toString() ?: s.ui()
             ColType.YESNO -> when (s.lowercase()) { "y", "yes", "true", "1" -> "Yes"; "n", "no", "false", "0" -> "No"; else -> s }
             ColType.CHOICE -> col.options.firstOrNull { it.equals(s, true) } ?: s
-            else -> s.uppercase()
+            else -> s.ui()
         }
     }
 

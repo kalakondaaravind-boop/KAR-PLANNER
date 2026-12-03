@@ -1,6 +1,8 @@
 package com.kargroup.planner.ui.components
 
 import androidx.compose.foundation.text.KeyboardActions
+import com.kargroup.planner.data.UiCase
+import com.kargroup.planner.data.ui
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -47,7 +49,7 @@ fun Text(
     style: TextStyle = LocalTextStyle.current,
 ) {
     androidx.compose.material3.Text(
-        text = text.uppercase(),
+        text = text.ui(),
         modifier = modifier,
         color = color,
         fontSize = fontSize,
@@ -90,7 +92,7 @@ fun OutlinedTextField(
     /** True for free text that must keep its case (e.g. an e-mail signature). */
     keepCase: Boolean = false,
 ) {
-    val keepCase = keepCase || keyboardOptions.keyboardType == KeyboardType.Email ||
+    val keepCase = keepCase || !UiCase.allCaps || keyboardOptions.keyboardType == KeyboardType.Email ||
         keyboardOptions.keyboardType == KeyboardType.Password ||
         keyboardOptions.keyboardType == KeyboardType.NumberPassword
     androidx.compose.material3.OutlinedTextField(
@@ -107,7 +109,7 @@ fun OutlinedTextField(
         supportingText = supportingText,
         isError = isError,
         visualTransformation = visualTransformation,
-        keyboardOptions = if (keepCase) keyboardOptions else keyboardOptions.copy(capitalization = KeyboardCapitalization.Characters),
+        keyboardOptions = if (keepCase) (if (UiCase.allCaps) keyboardOptions else keyboardOptions.copy(capitalization = KeyboardCapitalization.Sentences)) else keyboardOptions.copy(capitalization = KeyboardCapitalization.Characters),
         keyboardActions = keyboardActions,
         singleLine = singleLine,
         maxLines = maxLines,

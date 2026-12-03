@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui
 
+import com.kargroup.planner.data.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -184,7 +185,7 @@ object QuickAddParser {
     }
 
     fun toTask(p: QuickParse): TaskEntity = TaskEntity(
-        text = p.title.uppercase(),
+        text = p.title.ui(),
         dueDate = p.date,
         dueTime = p.time,
         estimatedMinutes = p.minutes,

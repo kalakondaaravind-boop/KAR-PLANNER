@@ -1,5 +1,6 @@
 package com.kargroup.planner.desktop
 
+import com.kargroup.planner.data.ui
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -83,7 +84,7 @@ class TagStore(private val file: File = File(AppDirs.root, "tags.json")) {
     fun colorOf(name: String): String = _tags.value.firstOrNull { it.name.equals(name, true) }?.color ?: "#64748B"
 
     fun saveTag(tag: Tag, oldName: String? = null) {
-        val name = tag.name.trim().uppercase()
+        val name = tag.name.trim().ui()
         if (name.isEmpty()) return
         val clean = tag.copy(name = name)
         _tags.value = _tags.value.filter { !it.name.equals(oldName ?: name, true) && !it.name.equals(name, true) } + clean

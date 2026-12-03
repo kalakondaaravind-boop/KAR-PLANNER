@@ -1,5 +1,6 @@
 package com.kargroup.planner.ui
 
+import com.kargroup.planner.data.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -306,7 +307,7 @@ private fun SectionHeader(section: TaskSection) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            (section.title ?: "").uppercase(),
+            (section.title ?: "").ui(),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = color,

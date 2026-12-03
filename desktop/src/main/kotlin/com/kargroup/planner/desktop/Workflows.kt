@@ -1,5 +1,6 @@
 package com.kargroup.planner.desktop
 
+import com.kargroup.planner.data.ui
 import com.kargroup.planner.data.TaskEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -110,8 +111,8 @@ object WorkflowEngine {
     private fun stageTask(def: WfDef, title: String, index: Int, today: LocalDate): TaskEntity {
         val st = def.stages[index]
         return TaskEntity(
-            text = "${def.name}: $title – ${st.name}".uppercase().take(200),
-            assignee = st.owner.trim().takeIf { it.isNotEmpty() }?.uppercase(),
+            text = "${def.name}: $title – ${st.name}".ui().take(200),
+            assignee = st.owner.trim().takeIf { it.isNotEmpty() }?.ui(),
             dueDate = today.plusDays(st.days.coerceAtLeast(0).toLong()).toString(),
             notes = "Workflow \"${def.name}\" · stage ${index + 1} of ${def.stages.size}",
         )
